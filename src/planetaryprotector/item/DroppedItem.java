@@ -19,6 +19,7 @@ public class DroppedItem extends SizedWorldObject implements Instanceable{
     private float opacity = 1;
     private float rot;
     public boolean dead = false;
+    public boolean canStatic = true;
     public DroppedItem(Game game, float x, float y, Item item){
         setPosition(new Vector3f(x, y, 0));
         setSize(new Vector3f(item==Item.star?20:10, item==Item.star?20:10, 0));
@@ -68,6 +69,7 @@ public class DroppedItem extends SizedWorldObject implements Instanceable{
             flashTimer--;
             flashDelay = (life/600)*20;
             if(flashTimer<=0){
+                canStatic = false;
                 setStatic(false);
                 flashTimer += flashDelay;
                 if(opacity==1){

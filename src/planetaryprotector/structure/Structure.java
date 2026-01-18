@@ -149,6 +149,10 @@ public abstract class Structure extends ThreeQuarterWorldObject{
         }
         Renderer.popModel();
     }
+    @Override
+    public boolean canInstance(ThreeQuarterWorldObject other){
+        return other instanceof Structure s && s.type==type&&s.getSize().equals(getSize())&&s.isStatic()&&isStatic(); // and many other things as well
+    }
     @Deprecated // this is UI, it should not be rendered by the world
     protected void fakeDrawBar(float percent, float r, float g, float b){
         if(Double.isNaN(percent))return;

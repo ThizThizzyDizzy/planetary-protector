@@ -141,14 +141,20 @@ public class Worker extends GameObject{
                 targetItem = item;
                 break;
             }
+            //TODO remove magic number, make this based on distance from workers (reasonable estimated time until grab)
+            for(int i = 0; i<Math.min(50, items.size()); i++){
+                items.get(i).canStatic = false;
+            }
         }
 //</editor-fold>
         if(targetItem!=null&&grabbedItem==null){
+            targetItem.canStatic = false;
             target = new int[]{(int)targetItem.getPosition().x,(int)targetItem.getPosition().y};
             //<editor-fold defaultstate="collapsed" desc="Grab Item">
             if(getCenter().distance(targetItem.getPosition().x, targetItem.getPosition().y)<=10){
                 game.removeObject(targetItem);
                 grabbedItem = targetItem;
+                grabbedItem.setStatic(false);
                 targetItem = null;
                 target = null;
             }

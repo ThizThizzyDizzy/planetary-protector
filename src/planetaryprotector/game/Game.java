@@ -66,6 +66,7 @@ import planetaryprotector.structure.task.TaskUpgrade;
 public class Game extends ThreeQuarterWorldLayer{
     //<editor-fold defaultstate="collapsed" desc="Variables">
     public List<DroppedItem> droppedItems;
+    public int droppedItemStaticTimer = 0;
     public Random rand = new Random();
     public boolean lost = false;
     public boolean meteorShower;
@@ -471,6 +472,17 @@ public class Game extends ThreeQuarterWorldLayer{
         for(DroppedItem item : new ArrayList<>(droppedItems)){
             item.tick();
             if(item.dead)removeObject(item);
+        }
+        if(!meteorShower){
+            droppedItemStaticTimer++;
+            if(droppedItemStaticTimer>=100){
+                // every 5 seconds, make all dropped items that can be static, static. (avoid doing every frame to save on rebuilding static batches)
+                //TODO make this part of DizzyEngine somehow
+                droppedItemStaticTimer = 0;
+                for(DroppedItem item : droppedItems){
+                    item.setStatic(item.canStatic&&!meteorShower);
+                }
+            }
         }
         for(Asteroid asteroid : new ArrayList<>(asteroids)){
             asteroid.tick();
