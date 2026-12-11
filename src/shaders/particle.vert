@@ -7,12 +7,12 @@ layout (std430, binding = 0) buffer ModelMatricies {
     mat4 models[];
 };
 layout (std430, binding = 1) buffer InstanceData {
-    float opacity[];
+    vec4 colors[];
 };
 
 out vec3 ourNormal;
 out vec2 texCoord;
-out float instanceOpacity;
+out vec4 instanceColor;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -25,10 +25,10 @@ void main(){
         instanceModel = mat4(1.0); // Force identity if data is missing
     }
     gl_Position = projection * view * instanceModel * vec4(aPos, 1.0);
-    instanceOpacity = opacity[gl_InstanceID];
+    instanceColor = colors[gl_InstanceID];
 #else
     gl_Position = projection * view * model * vec4(aPos, 1.0);
-    instanceOpacity = 1.0;
+    instanceColor = vec4(1.0);
 #endif
     ourNormal = aNormal;
     texCoord = aTexCoord;

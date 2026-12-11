@@ -33,6 +33,7 @@ import planetaryprotector.enemy.AsteroidMaterial;
 import planetaryprotector.enemy.Enemy;
 import planetaryprotector.enemy.EnemyAlien;
 import planetaryprotector.enemy.EnemyMothership;
+import planetaryprotector.event.StructureChangeEventListener;
 import planetaryprotector.friendly.Drone;
 import planetaryprotector.friendly.ShootingStar;
 import planetaryprotector.friendly.Worker;
@@ -414,38 +415,38 @@ public class Game extends ThreeQuarterWorldLayer{
                 furnaceTimer = (int)Math.pow(10, maxFurnaceLevel-furnaceLevel);
             }
         }
-        for(Iterator<Structure> it = structures.iterator(); it.hasNext();){
-            Structure structure = it.next();
+        for(Structure structure : new ArrayList<>(structures)){
             structure.tick();
-//            if(structure.dead)it.remove();
         }
-//        while(!structuresToReplace.isEmpty()){
-//            ArrayList<Structure> list = new ArrayList<>(structuresToReplace.keySet());
-//            Structure start = list.get(0);
-//            Structure end = structuresToReplace.remove(start);
-//            if(!structures.contains(start)){
-//                start.dead = true;
-//                continue;
-//            }
-//            removeStructure(start);
-//            start.dead = true;
-//            if(selectedStructure==start){
-//                selectedStructure = end;
-//                actionUpdateRequired = 2;
-//            }
-//            if(setTarget==start){
-//                if(end instanceof ShieldGenerator)
-//                    setTarget = (ShieldGenerator)end;
-//                else
-//                    setTarget = null;
-//            }
-//            for(Structure s : structures){
-//                if(s instanceof StructureChangeEventListener){
-//                    ((StructureChangeEventListener)s).onStructureChange(start, end);
-//                }
-//            }
-//            addStructure(end);
-//        }
+        while(!structuresToReplace.isEmpty()){
+            ArrayList<Structure> list = new ArrayList<>(structuresToReplace.keySet());
+            Structure start = list.get(0);
+            Structure end = structuresToReplace.remove(start);
+            if(!structures.contains(start)){
+                start.clearFires();
+                start.remove();
+                continue;
+            }
+            start.clearFires();
+            removeObject(start);
+            start.remove();
+            if(selectedStructure==start){
+                selectedStructure = end;
+                actionUpdateRequired = 2;
+            }
+            if(setTarget==start){
+                if(end instanceof ShieldGenerator)
+                    setTarget = (ShieldGenerator)end;
+                else
+                    setTarget = null;
+            }
+            for(Structure s : new ArrayList<>(structures)){
+                if(s instanceof StructureChangeEventListener){
+                    ((StructureChangeEventListener)s).onStructureChange(start, end);
+                }
+            }
+            addObject(end);
+        }
         refreshNetworks();
         tickingEnemies = true;
         for(Iterator<Enemy> it = enemies.iterator(); it.hasNext();){
@@ -1714,8 +1715,8 @@ public class Game extends ThreeQuarterWorldLayer{
     public synchronized void setHideSkyscrapers(boolean hide){
         hideSkyscrapers = hide;
         for(Structure structure : structures){
-            if(structure instanceof Skyscraper){
-                structure.setStatic(!hide);
+            if(structure instanceof Skyscraper sky&&!sky.falling){
+                sky.setStatic(!hide);
             }
         }
     }

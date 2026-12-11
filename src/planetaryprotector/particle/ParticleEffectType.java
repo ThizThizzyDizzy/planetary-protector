@@ -4,7 +4,8 @@ public enum ParticleEffectType{
     EXPLOSION("smoke", 1),
     CLOUD("smoke", 1),
     FOG("fog", 1),
-    FIRE("smoke", 1);
+    FIRE("smoke", 1),
+    FIRE_SMOKE("smoke", 1);
     public final String[] images;
     public final String texture;
     public final int frames;

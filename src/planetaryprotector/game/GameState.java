@@ -99,6 +99,7 @@ public class GameState{
         public static class Fire{
             public int x;
             public int y;
+            public float z = 25;
         }
         public static class Skyscraper{
             public int floors = 10;

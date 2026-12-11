@@ -56,6 +56,9 @@ public class Particle extends SizedWorldObject implements Instanceable{
         setMaterial(new Material(shader, ResourceManager.getTexture(type.images[0])));
         this.type = type;
         this.size = size;
+        if(type==ParticleEffectType.FIRE||type==ParticleEffectType.FIRE_SMOKE){
+            setSize(new Vector3f(100));
+        }
         if(type==ParticleEffectType.CLOUD){
             setSize(new Vector3f(100));
             rotation = game.rand.nextInt(360);
@@ -153,7 +156,7 @@ public class Particle extends SizedWorldObject implements Instanceable{
 //        }
 //    }
     private int smokeTimer;
-    private ArrayList<float[]> smoke = new ArrayList<>();
+    private float age = 0;
     public void tick(){
         if(opacity<=0){
             remove();
@@ -227,8 +230,11 @@ public class Particle extends SizedWorldObject implements Instanceable{
             }
         }
         if(type==ParticleEffectType.FIRE){
+            if(fading){
+                remove();
+                return;
+            }
             smokeTimer++;
-            if(fading&&smoke.isEmpty())remove();
             int delay = 5;
             switch(Options.options.particles){
                 case 0:
@@ -241,32 +247,25 @@ public class Particle extends SizedWorldObject implements Instanceable{
                     delay = 2;
                     break;
             }
-            if(smokeTimer>=delay&&!fading){
+            if(smokeTimer>=delay){
                 smokeTimer = 0;
-                smoke.add(new float[]{0, 0, 0, 0, 0, 0});
-            }
-            for(Iterator<float[]> it = smoke.iterator(); it.hasNext();){
-                float[] i = it.next();
-                i[4]++;
-                i[0] = i[4]*3;
-                i[1] = (float)(-Math.sqrt(i[4])*10);
-                i[2] = i[4]*10;
-                i[3] = 1-(i[4]/200);
-                if(i[3]<=0){
-                    it.remove();
-                }
+                Vector3f pos = getPosition();
+                Particle smoke = new Particle(game, (int)pos.x, (int)pos.y, ParticleEffectType.FIRE_SMOKE);
+                smoke.setPosition(new Vector3f(pos.x, pos.y, pos.z+0.5f));
+                game.addParticleEffect(smoke);
             }
         }
-    }
-    /**
-     * move sub-particles up.
-     * used to move smoke up on falling skyscrapers.
-     *
-     * @param i how far to move them.
-     */
-    public void offsetSubParticles(int i){
-        for(float[] d : smoke){
-            d[5] += i;
+        if(type==ParticleEffectType.FIRE_SMOKE){
+            float prevSqrt = (float)Math.sqrt(age);
+            age++;
+            float nextSqrt = (float)Math.sqrt(age);
+            float dZ = (nextSqrt-prevSqrt)*10f/game.getShearFactor();
+            setPosition(getPosition().add(3, 0, dZ));
+            rotation = age*10;
+            opacity = 1-(age/200f);
+            if(opacity<=0){
+                remove();
+            }
         }
     }
     public void push(double x, double y, PushCause cause){
@@ -278,12 +277,10 @@ public class Particle extends SizedWorldObject implements Instanceable{
             }
         }
         if(type==ParticleEffectType.FIRE){
-            if(cause==PushCause.ASTEROID)return;
-            for(float[] d : smoke){
-                d[1] += x;
-                d[2] += y;
-            }
             return;
+        }
+        if(type==ParticleEffectType.FIRE_SMOKE){
+            if(cause==PushCause.ASTEROID)return;
         }
         if(type==ParticleEffectType.CLOUD){
             for(float[] d : snow){
@@ -310,7 +307,7 @@ public class Particle extends SizedWorldObject implements Instanceable{
     }
     @Override
     public boolean canInstance(WorldObject other){
-        return other instanceof Particle p&&p.type==type && p.strength==strength;
+        return other instanceof Particle p&&p.type==type&&p.strength==strength&&p.getSize().equals(getSize());
     }
     private Mesh mesh;
     @Override
@@ -320,7 +317,12 @@ public class Particle extends SizedWorldObject implements Instanceable{
     }
     @Override
     public float[] getInstanceData(){
-        return new float[]{opacity};
+        if(type==ParticleEffectType.FIRE_SMOKE){
+            float r = Math.max(0, Math.min(1, (10-age)/10f));
+            float g = Math.max(0, Math.min(1, (10-age)/20f));
+            return new float[]{r, g, 0, opacity};
+        }
+        return new float[]{1, 1, 1, opacity};
     }
     protected Mesh generateMesh(){
         var builder = new AxialQuadMeshBuilder();
@@ -332,6 +334,7 @@ public class Particle extends SizedWorldObject implements Instanceable{
         GL11.glDepthMask(false);
         switch(type){
             case SMOKE -> Renderer.setColor(Color.BLACK, 1);
+            case FIRE -> Renderer.setColor(1, .5f, 0, 1);
             case CLOUD -> {
                 float lightness = 1-((strength-(rainThreshold*(3/4f)))/50);
                 if(Game.theme==Game.Theme.SNOWY)

@@ -60,8 +60,7 @@ public abstract class Structure extends ThreeQuarterWorldObject{
         if(fire-fireDamage*type.getFireDestroyThreshold()*.1>=type.getFireDestroyThreshold()*.1){
             Vector3f pos = getRandSurfacePosition(game.rand);
             damages.add(new StructureDamage(this, pos.x-25, pos.y-25));
-            fires.add(game.addParticleEffect(new Particle(game, (int)pos.x-25, (int)pos.y-25, ParticleEffectType.FIRE)));
-            ignite();
+            ignite(new Vector3f(pos).add(getPosition()));
             fireDamage++;
         }
         if(damages.size()>=type.getDamageDestroyThreshold()){
@@ -184,7 +183,9 @@ public abstract class Structure extends ThreeQuarterWorldObject{
         s.fireDamage = state.fireDamage;
         s.fireIncreaseRate = state.fireIncreaseRate;
         for(var fire : state.fires){
-            s.fires.add(game.addParticleEffect(new Particle(game, fire.x, fire.y, ParticleEffectType.FIRE)));
+            Particle p = new Particle(game, fire.x, fire.y, ParticleEffectType.FIRE);
+            p.setPosition(new Vector3f(fire.x, fire.y, fire.z));
+            s.fires.add(game.addParticleEffect(p));
         }
         return s;
     }
@@ -210,6 +211,7 @@ public abstract class Structure extends ThreeQuarterWorldObject{
             GameState.Structure.Fire f = new GameState.Structure.Fire();
             f.x = (int)fire.getX();
             f.y = (int)fire.getY();
+            f.z = fire.getPosition().z;
             state.fires.add(f);
         }
         if(this instanceof PowerConsumer){
@@ -223,21 +225,44 @@ public abstract class Structure extends ThreeQuarterWorldObject{
     }
     protected void ignite(){
         var pos = getRandSurfacePosition(game.rand);
-        ignite((int)(getPosition().x+pos.x),(int)(getPosition().y+pos.y));
+        ignite(pos.add(getPosition()));
+    }
+    protected void ignite(Vector3f pos){
+        Vector3f firePos = new Vector3f(pos);
+        float frontY = getPosition().y+getSize().y/2;
+        if(Math.abs(firePos.y-frontY)<0.5f&&firePos.z<getPosition().z+getSize().z-0.5f){
+            // Shift along the 3/4 view ray so the 100x100 XY billboard sits in front of the front face
+            float offset = 51f;
+            firePos.y += offset;
+            firePos.z += offset/game.getShearFactor();
+        }else{
+            firePos.z += 1f;
+        }
+        Particle fire = new Particle(game, (int)firePos.x, (int)firePos.y, ParticleEffectType.FIRE);
+        fire.setPosition(firePos);
+        fires.add(game.addParticleEffect(fire));
     }
     protected void ignite(int x, int y){
-        x-=getPosition().x;
-        y-=getPosition().y;
         if(this instanceof Base){
             y-=25;
         }
-        fires.add(game.addParticleEffect(new Particle(game, x-25, y-25, ParticleEffectType.FIRE)));
+        ignite(new Vector3f(x, y, getPosition().z+getSize().z));
     }
     public final boolean onHit(Vector3f vec){
         if(shield!=null){
             if(shield.shieldHit())return true;
         }
-        return damage((int)vec.x, (int)(vec.y-vec.z));
+        return damage(vec);
+    }
+    public boolean damage(Vector3f vec){
+        if(type.isDamagable()){
+            if(game.rand.nextDouble()<type.getIgnitionChance()){
+                fireIncreaseRate += 0.0002;
+                ignite(vec);
+            }
+            return onDamage((int)vec.x, (int)(vec.y-vec.z));
+        }
+        return false;
     }
     @Deprecated
     public final boolean onHit(int x, int y){
@@ -325,10 +350,10 @@ public abstract class Structure extends ThreeQuarterWorldObject{
         return game.structures.indexOf(this);
     }
     public Vector3f getRandSurfacePosition(Random rand){
-        float randX = rand.nextFloat()*getSize().x;
+        float randX = rand.nextFloat()*getSize().x-getSize().x/2;
         float randYZ = rand.nextFloat()*(getSize().y+getSize().z);
-        if(randYZ>getSize().y)return new Vector3f(randX, getSize().y, randYZ);
-        else return new Vector3f(randX, randYZ, getSize().z);
+        if(randYZ>getSize().y)return new Vector3f(randX, getSize().y/2, randYZ-getSize().y);
+        else return new Vector3f(randX, randYZ-getSize().y/2, getSize().z);
     }
     public ArrayList<Upgrade> getBoughtUpgrades(){
         return upgrades;

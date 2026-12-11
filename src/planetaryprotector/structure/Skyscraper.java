@@ -7,11 +7,16 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
+import planetaryprotector.Options;
+import planetaryprotector.enemy.Enemy;
+import planetaryprotector.enemy.EnemyAlien;
+import planetaryprotector.friendly.Worker;
 import planetaryprotector.game.Action;
 import planetaryprotector.game.Game;
 import planetaryprotector.game.GameState;
 import planetaryprotector.menu.MenuGame;
 import planetaryprotector.particle.Particle;
+import planetaryprotector.particle.ParticleEffectType;
 import planetaryprotector.structure.task.TaskSkyscraperAddFloor;
 public class Skyscraper extends Structure implements StructureDemolishable{
     public static final int floorHeight = 10;
@@ -35,52 +40,63 @@ public class Skyscraper extends Structure implements StructureDemolishable{
     }
     @Override
     public void tick(){
-        super.tick();
+        if(!falling&&!falled){
+            super.tick();
+        }
         pop *= 1.000001;
         if(pop>getMaxPop()){
             pop = getMaxPop();
         }
         if(falling){
+            right = !right;
+            float dx = right?1:-1;
+            setPosition(getPosition().add(dx, 0, -fallSpeed));
+            distanceFallen += fallSpeed;
             for(Iterator<Particle> it = fires.iterator(); it.hasNext();){
                 Particle fire = it.next();
-                fire.setPosition(fire.getPosition().add(0,fallSpeed,0));
-                fire.offsetSubParticles(fallSpeed);
-//                if(fire.y-50>0){
-//                    it.remove();
-//                    fire.x += x;
-//                    fire.y += y;
-//                    fire.fading = true;
-//                    game.addParticleEffect(fire);
-//                }
+                fire.setPosition(fire.getPosition().add(dx, 0, -fallSpeed));
+                if(fire.getPosition().z<=0){
+                    it.remove();
+                    fire.fading = true;
+                }
             }
-//            for(int i = 0; i<Options.options.particles*4+1; i++){
-//                game.addParticleEffect(new Particle(game, game.rand.nextInt((int)width)+x-25, game.rand.nextInt((int)height)+y-25, ParticleEffectType.SMOKE, 1, false));
-//            }
-//            right = !right;
-//            x += right?1:-1;
-//            distanceFallen += fallSpeed;
-//            for(Worker worker : game.workers){
-//                if(getBoundingBox(false).intersects(worker.getBoundingBox(false)))worker.dead = true;
-//            }
-//            for(Enemy alien : game.enemies){
-//                if(alien instanceof EnemyAlien&&getBoundingBox(false).intersects(alien.getBoundingBox(false)))alien.dead = true;
-//            }
+            for(int i = 0; i<Options.options.particles*4+1; i++){
+                float sx = getPosition().x+(game.rand.nextFloat()-.5f)*getSize().x;
+                float sy = getPosition().y+(game.rand.nextFloat()-.5f)*getSize().y;
+                Particle smoke = new Particle(game, (int)sx, (int)sy, ParticleEffectType.SMOKE, 1);
+                smoke.setPosition(new Vector3f(sx, sy, 10));
+                game.addParticleEffect(smoke);
+            }
+            var bbox = getAxisAlignedBoundingBox();
+            for(Worker worker : game.workers){
+                if(worker.x+worker.width>bbox.min.x&&worker.x<bbox.max.x&&worker.y+worker.height>bbox.min.y&&worker.y<bbox.max.y){
+                    worker.dead = true;
+                }
+            }
+            for(Enemy alien : game.enemies){
+                if(alien instanceof EnemyAlien&&alien.x+alien.width>bbox.min.x&&alien.x<bbox.max.x&&alien.y+alien.height>bbox.min.y&&alien.y<bbox.max.y){
+                    alien.dead = true;
+                }
+            }
         }
-        if(distanceFallen>=floorHeight*floorCount){
+        if(falling&&distanceFallen>=floorHeight*floorCount){
             damages.clear();
             clearFires();
+            fire = 0;
+            fireIncreaseRate = 0;
             distanceFallen = 0;
             falling = false;
             falled = true;
-//            if(!right){
-//                x++;
-//            }
-//            game.replaceStructure(this, new Wreck(game, x, y, floorCount*floorHeight));
+            int finalX = (int)getPosition().x+(right?0:1);
+            game.replaceStructure(this, new Wreck(game, finalX, (int)getPosition().y, floorCount*floorHeight));
         }
     }
     @Override
     public void destroy(){
-        falling = true;
+        if(!falling&&!falled){
+            falling = true;
+            setStatic(false);
+        }
     }
 //    @Override
 //    public void renderBackground(){
@@ -176,6 +192,10 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         sky.falling = state.skyscraper.falling;
         sky.distanceFallen = state.skyscraper.fallen;
         sky.falled = state.skyscraper.falled;
+        if(sky.falling){
+            sky.setStatic(false);
+            sky.setPosition(sky.getPosition().add(0, 0, -sky.distanceFallen));
+        }
         sky.pop = state.skyscraper.population;
         for(var decal : state.skyscraper.decals){
             sky.decals.add(SkyscraperDecal.load(decal));
