@@ -58,8 +58,8 @@ public class CoalGenerator extends Structure implements PowerProducer, Starlight
             burning = getBurnTime();
         }
     }
-    @Override
-    public void render(){
+//    @Override
+//    public void render(){
 //        Renderer.fillRect(x, y, x+width, y+height, StructureType.EMPTY_PLOT.getTexture());
 //        Renderer.fillRect(x, y, x+width, y+height, type.getTexture(), getVariant()/(float)getVariants(), frame/(float)frames, (getVariant()+1)/(float)getVariants(), (frame+1)/(float)frames);
 //        for(Upgrade upgrade : type.upgrades){
@@ -68,7 +68,7 @@ public class CoalGenerator extends Structure implements PowerProducer, Starlight
 //            Renderer.fillRect(x, y, x+width, y+height, upgrade.getTexture(type, count), getVariant()/(float)getVariants(), frame/(float)frames, (getVariant()+1)/(float)getVariants(), (frame+1)/(float)frames);
 //        }
 //        renderDamages();
-    }
+//    }
 //    @Override
 //    public void renderForeground(){
 //        super.renderForeground();

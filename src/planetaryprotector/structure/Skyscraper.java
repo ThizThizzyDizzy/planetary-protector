@@ -1,10 +1,12 @@
 package planetaryprotector.structure;
 import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
+import com.thizthizzydizzy.dizzyengine.graphics.composite.CompositeLayer;
 import com.thizthizzydizzy.dizzyengine.graphics.mesh.Mesh;
 import com.thizthizzydizzy.dizzyengine.graphics.mesh.builder.AxialQuadMeshBuilder;
 import com.thizthizzydizzy.dizzyengine.world.flat.object.ThreeQuarterWorldObject;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import planetaryprotector.Options;
@@ -51,6 +53,9 @@ public class Skyscraper extends Structure implements StructureDemolishable{
             right = !right;
             float dx = right?1:-1;
             setPosition(getPosition().add(dx, 0, -fallSpeed));
+            for(StructureDamage damage : damages){
+                damage.x += dx;
+            }
             distanceFallen += fallSpeed;
             for(Iterator<Particle> it = fires.iterator(); it.hasNext();){
                 Particle fire = it.next();
@@ -81,6 +86,7 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         }
         if(falling&&distanceFallen>=floorHeight*floorCount){
             damages.clear();
+            updateCompositeState();
             clearFires();
             fire = 0;
             fireIncreaseRate = 0;
@@ -200,6 +206,7 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         for(var decal : state.skyscraper.decals){
             sky.decals.add(SkyscraperDecal.load(decal));
         }
+        sky.updateCompositeState();
         return sky;
     }
     public int getMaxPop(){
@@ -240,8 +247,10 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         actions.add(new Action("Add 10 Floors", new TaskSkyscraperAddFloor(this, 10)));
     }
     private void tryAdd(SkyscraperDecal decal){
-        for(SkyscraperDecal d : decals)if(!decal.isValid(this)||decal.conflictsWith(d))return;
+        if(!decal.isValid(this))return;
+        for(SkyscraperDecal d : decals)if(decal.conflictsWith(d))return;
         decals.add(decal);
+        updateCompositeState();
     }
     public void generateApocolypseDecals(){
         while(game.rand.nextInt(6)>0){
@@ -264,8 +273,12 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         }
     }
     @Override
+    public boolean usesComposite(){
+        return super.usesComposite()||(decals!=null&&!decals.isEmpty());
+    }
+    @Override
     public boolean canInstance(ThreeQuarterWorldObject other){
-        return other instanceof Skyscraper s&&s.getSize().equals(getSize())&&s.isStatic()==isStatic();
+        return other instanceof Skyscraper s&&s.getSize().equals(getSize())&&s.isStatic()==isStatic()&&!usesComposite()&&!s.usesComposite();
     }
     @Override
     public void preRender(){
@@ -280,6 +293,80 @@ public class Skyscraper extends Structure implements StructureDemolishable{
             GL11.glDepthMask(true);
             Renderer.setColor(1, 1, 1, 1);
         }
+    }
+    @Override
+    protected float getRenderAlpha(){
+        return game.hideSkyscrapers?.2f:1f;
+    }
+    @Override
+    protected void collectTopFaceLayers(List<CompositeLayer> layers){
+        ArrayList<SkyscraperDecal> decalSnapshot = new ArrayList<>(decals);
+        SkyscraperDecal topDecal = null;
+        for(SkyscraperDecal d : decalSnapshot){
+            if(d.type==SkyscraperDecal.Type.TOP){
+                topDecal = d;
+                break;
+            }
+        }
+        if(topDecal!=null){
+            layers.add(new CompositeLayer(topDecal.topLayerKey, topDecal.getTexture(), 0, 0, 1, 1));
+        }else{
+            layers.add(new CompositeLayer("base:top", type.getTexture(), 0, 0, 1, 1, 1, 1, 1, 1, false, 0, 0, 1, 10f/11f));
+        }
+        for(SkyscraperDecal d : decalSnapshot){
+            if(d.type==SkyscraperDecal.Type.DUST&&d.y<100&&d.y+50>0){
+                layers.add(new CompositeLayer(d.topLayerKey, d.getTexture(), d.x/100f, d.y/100f, (d.x+50)/100f, (d.y+50)/100f, 0, 0, 0, 0.02f, false));
+            }
+        }
+        addDamageLayers(layers, true);
+    }
+    @Override
+    protected void collectFrontFaceLayers(List<CompositeLayer> layers){
+        if(floorCount<=0)return;
+        float H = floorCount*floorHeight;
+        ArrayList<SkyscraperDecal> decalSnapshot = new ArrayList<>(decals);
+        int baseTex = type.getTexture();
+        for(int i = 0; i<floorCount; i++){
+            boolean l = true, r = true;
+            for(SkyscraperDecal d : decalSnapshot){
+                if(d.type==SkyscraperDecal.Type.LEFT){
+                    int floorMin = floorCount-(d.y/10-5);
+                    int floorMax = floorCount-(d.y/10-9);
+                    if(i>=floorMin&&i<=floorMax)l = false;
+                }else if(d.type==SkyscraperDecal.Type.RIGHT){
+                    int floorMin = floorCount-(d.y/10-5);
+                    int floorMax = floorCount-(d.y/10-9);
+                    if(i>=floorMin&&i<=floorMax)r = false;
+                }
+            }
+            float floorTop = (float)(floorCount-1-i)/floorCount;
+            float floorBottom = (float)(floorCount-i)/floorCount;
+            if(l&&r){
+                layers.add(new CompositeLayer("floor:"+i+":full", baseTex, 0, floorTop, 1, floorBottom, 1, 1, 1, 1, false, 0, 10f/11f, 1, 1));
+            }else if(l){
+                layers.add(new CompositeLayer("floor:"+i+":left", baseTex, 0, floorTop, 0.5f, floorBottom, 1, 1, 1, 1, false, 0, 10f/11f, 0.5f, 1));
+            }else if(r){
+                layers.add(new CompositeLayer("floor:"+i+":right", baseTex, 0.5f, floorTop, 1, floorBottom, 1, 1, 1, 1, false, 0.5f, 10f/11f, 1, 1));
+            }
+        }
+        for(SkyscraperDecal d : decalSnapshot){
+            switch(d.type){
+                case LEFT -> layers.add(new CompositeLayer(d.frontLayerKey, d.getTexture(), 0, (d.y-100)/H, 0.5f, (d.y-100+50)/H));
+                case RIGHT -> layers.add(new CompositeLayer(d.frontLayerKey, d.getTexture(), 0.5f, (d.y-100)/H, 1, (d.y-100+50)/H));
+                case WINDOW -> {
+                    int X = d.variant%10;
+                    int Y = d.variant/10;
+                    layers.add(new CompositeLayer(d.frontLayerKey, d.getTexture(), d.x/100f, (d.y-100)/H, (d.x+8)/100f, (d.y-100+10)/H, 1, 1, 1, 1, false, X/10f, Y/3f, (X+1)/10f, (Y+1)/3f));
+                }
+                case DUST -> {
+                    if(d.y+50>100&&d.y<100+H){
+                        layers.add(new CompositeLayer(d.frontLayerKey, d.getTexture(), d.x/100f, (d.y-100)/H, (d.x+50)/100f, (d.y-100+50)/H, 0, 0, 0, 0.02f, false));
+                    }
+                }
+                case TOP -> {}
+            }
+        }
+        addDamageLayers(layers, false);
     }
     @Override
     protected Mesh generateMesh(){

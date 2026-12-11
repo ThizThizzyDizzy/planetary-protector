@@ -17,6 +17,9 @@ public class TaskRepairAll extends Task{
             damages.addAll(structure.damages);
         }
     }
+    public boolean isRepairing(StructureDamage damage){
+        return damages.contains(damage);
+    }
     public int getRepairTime(StructureType type){
         int repairTime = 0;
         for(ItemStack stack : type.getRepairCosts()){
@@ -86,6 +89,7 @@ public class TaskRepairAll extends Task{
             game.researchEvent(new ResearchEvent(ResearchEvent.Type.USE_RESOURCE, stack.item, stack.count*damages.size()));
         }
         structure.damages.removeAll(damages);
+        structure.updateCompositeState();
         structure.fire = structure.fireIncreaseRate = structure.fireDamage = 0;
         structure.clearFires();
     }

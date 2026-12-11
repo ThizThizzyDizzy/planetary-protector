@@ -48,8 +48,8 @@ public class Base extends Structure{
 //        Renderer.fillRect(x, y, x+width, y+height, StructureType.EMPTY_PLOT.getTexture());
 //        super.renderBackground();
 //    }
-    @Override
-    public void render(){
+//    @Override
+//    public void render(){
 //        Renderer.fillRect(x, y-25, x+width, y+height, type.getTexture());
 //        if(game==null){
 //            Renderer.fillRect(x,y-25,x+width,y+height, type.getTexture("door/0"));
@@ -57,7 +57,7 @@ public class Base extends Structure{
 //        }
 //        Renderer.fillRect(x,y-25,x+width,y+height, type.getTexture("door/"+door));        
 //        renderDamages();
-    }
+//    }
 //    @Override
 //    public void renderForeground(){
 //        super.renderForeground();

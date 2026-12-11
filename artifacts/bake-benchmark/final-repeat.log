@@ -1,0 +1,26 @@
+Note: test/NewWorldBakeBenchmark.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+CompileCommand: exclude com/thizthizzydizzy/dizzyengine/graphics/batch/Batch.writeModelMatricies intx exclude = 1111
+2026-12-11T11:19:45.973357141 main INFO: [INIT] Starting terminal
+2026-12-11T11:19:45.982775029 main INFO: [INIT] Initializing GLFW
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.lwjgl.system.Library$$Lambda/0x0000000095077800 in an unnamed module (file:/home/thiz/NetBeansProjects/Dizzy-Engine/dist/lib/lwjgl.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.lwjgl.system.MemoryUtil (file:/home/thiz/NetBeansProjects/Dizzy-Engine/dist/lib/lwjgl.jar)
+WARNING: Please consider reporting this to the maintainers of class org.lwjgl.system.MemoryUtil
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+2026-12-11T11:19:46.073973700 main INFO: [INIT] Initializing window
+2026-12-11T11:19:46.075036117 main INFO: [INIT] Creating window
+2026-12-11T11:19:46.145218668 main INFO: [INIT] Initializing OpenGL
+[LWJGL] [ThreadLocalUtil] Unsupported JNI version detected, this may result in a crash. Please inform LWJGL developers.
+2026-12-11T11:19:46.169440135 main INFO: [INIT] Initializing Render Engine
+2026-12-11T11:19:46.175042339 main INFO: [INIT] Initializing Elements
+2026-12-11T11:19:46.196809967 main INFO: [INIT] Initializing Layers
+2026-12-11T11:19:46.197703246 main INFO: [INIT] Initializing Input
+RENDERER=llvmpipe (LLVM 23.1.4, 256 bits)
+FIRST_99_SECONDS=1.826477245
+DONE frames=403 first99=1.826477245 bakes=153
+2026-12-11T11:20:02.942287068 main INFO: [DizzyEngine] Shutting down...

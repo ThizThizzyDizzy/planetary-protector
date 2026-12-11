@@ -50,6 +50,10 @@ public class MenuOptionsGraphics extends Menu{
         health.setSize(400, 40);
         health.addAction(() -> Options.options.health = health.getIndex());
         layout.constrain(health, new PositionAnchorConstraint(.5f, 0, .5f, 0, 0, 680));
+        var composite = add(new OptionButton("Structure Compositing", Options.options.compositeStructures?0:1, "On", "Off"));
+        composite.setSize(400, 40);
+        composite.addAction(() -> Options.options.compositeStructures = composite.getIndex()==0);
+        layout.constrain(composite, new PositionAnchorConstraint(.5f, 0, .5f, 0, 0, 760));
     }
     @Override
     public void draw(double deltaTime){

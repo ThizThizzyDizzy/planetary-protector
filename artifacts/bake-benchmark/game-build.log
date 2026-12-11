@@ -1,0 +1,8 @@
+Trying to override old definition of task http://www.netbeans.org/ns/j2se-project/3:javac
+Trying to override old definition of task http://www.netbeans.org/ns/j2se-project/3:depend
+Trying to override old definition of task http://www.netbeans.org/ns/j2se-project/1:nbjpdastart
+Trying to override old definition of task http://www.netbeans.org/ns/j2se-project/3:debug
+Trying to override old definition of task http://www.netbeans.org/ns/j2se-project/1:java
+
+BUILD SUCCESSFUL
+Total time: 2 seconds

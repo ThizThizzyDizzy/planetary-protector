@@ -1,7 +1,10 @@
 package planetaryprotector.structure;
+import com.thizthizzydizzy.dizzyengine.ResourceManager;
 import planetaryprotector.game.GameState;
 public class StructureDamage{
     private final Structure structure;
+    public final Object layerKey1 = new Object();
+    public final Object layerKey2 = new Object();
     public float opacity = 1;
     public float x,y;
     public final float size;
@@ -22,13 +25,13 @@ public class StructureDamage{
         this.tex1 = tex1;
         this.tex2 = tex2;
     }
+    public int getTexture1(){
+        return ResourceManager.getTexture("/textures/structures/damage/"+(tex1+1)+".png");
+    }
+    public int getTexture2(){
+        return ResourceManager.getTexture("/textures/structures/damage/"+(tex2+1)+".png");
+    }
     public void render(){
-//        Renderer.setColor(0, 0, 0, opacity);
-//        Renderer.bound(0, -structure.getStructureHeight(), structure.width, structure.height);
-//        Renderer.fillRect(x-structure.x, y-structure.y, x+size-structure.x, y+size-structure.y, ResourceManager.getTexture("/textures/structures/damage/"+(tex1+1)+".png"));
-//        Renderer.fillRect(x-structure.x, y-structure.y, x+size-structure.x, y+size-structure.y, ResourceManager.getTexture("/textures/structures/damage/"+(tex2+1)+".png"));
-//        Renderer.unBound();
-//        Renderer.setColor(1, 1, 1, 1);
     }
     public GameState.Structure.Damage save(){
         GameState.Structure.Damage damage = new GameState.Structure.Damage();

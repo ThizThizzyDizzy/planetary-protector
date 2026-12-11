@@ -1,11 +1,14 @@
 package planetaryprotector.structure;
-import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
+import com.thizthizzydizzy.dizzyengine.ResourceManager;
+import planetaryprotector.game.Game;
 import planetaryprotector.game.GameState;
 public class SkyscraperDecal{
-    private final int x;
+    public final Object topLayerKey = new Object();
+    public final Object frontLayerKey = new Object();
+    public final int x;
     public final int y;
-    final Type type;
-    private final int variant;
+    public final Type type;
+    public final int variant;
     public SkyscraperDecal(int x, int y, Type type, int variant){
         if(variant>=type.variants||variant<0)throw new IllegalArgumentException("Invalid skyscraper decal variant: "+type.toString()+" "+variant);
         this.x = x;
@@ -77,6 +80,24 @@ public class SkyscraperDecal{
         }
         return true;
     }
+    private static final java.util.HashMap<String, String> resolvedDecalPaths = new java.util.HashMap<>();
+    private static int getThemedTexture(String file){
+        String themedPath = "/textures/structures/skyscraper/decals/"+Game.theme.tex()+"/"+file;
+        String resolved = resolvedDecalPaths.computeIfAbsent(themedPath, path -> {
+            try(var in = ResourceManager.getInternalResource(path)){
+                if(in!=null)return path;
+            }catch(Exception ignored){}
+            return "/textures/structures/skyscraper/decals/normal/"+file;
+        });
+        return ResourceManager.getTexture(resolved);
+    }
+    public int getTexture(){
+        return switch(type){
+            case LEFT, RIGHT, TOP -> getThemedTexture(type.tex+" "+(variant+1)+".png");
+            case DUST -> ResourceManager.getTexture("/textures/structures/damage/"+(variant+1)+".png");
+            case WINDOW -> getThemedTexture("windows.png");
+        };
+    }
     public void render(Skyscraper sky){
         type.render(this, sky);
     }
@@ -84,40 +105,26 @@ public class SkyscraperDecal{
         LEFT("left", 1){
             @Override
             void render(SkyscraperDecal decal, Skyscraper sky){
-                Renderer.setColor(1, 1, 1, sky.game.hideSkyscrapers?.2f:1);
-//                Renderer.fillRect(sky.x+decal.x, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y, sky.x+decal.x+50, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y+50, ResourceManager.getTexture("/textures/structures/skyscraper/decals/"+Game.theme.tex()+"/"+tex+" "+(decal.variant+1)+".png"));
             }
         },
         RIGHT("right", 1){
             @Override
             void render(SkyscraperDecal decal, Skyscraper sky){
-                Renderer.setColor(1, 1, 1, sky.game.hideSkyscrapers?.2f:1);
-//                Renderer.fillRect(sky.x+decal.x, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y, sky.x+decal.x+50, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y+50, ResourceManager.getTexture("/textures/structures/skyscraper/decals/"+Game.theme.tex()+"/"+tex+" "+(decal.variant+1)+".png"));
             }
         },
         TOP("top", 2){
             @Override
             void render(SkyscraperDecal decal, Skyscraper sky){
-                Renderer.setColor(1, 1, 1, sky.game.hideSkyscrapers?.2f:1);
-//                Renderer.fillRect(sky.x+decal.x, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y, sky.x+decal.x+100, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y+100, ResourceManager.getTexture("/textures/structures/skyscraper/decals/"+Game.theme.tex()+"/"+tex+" "+(decal.variant+1)+".png"));
             }
         },
         DUST("dust", 10){
             @Override
             void render(SkyscraperDecal decal, Skyscraper sky){
-                Renderer.setColor(0, 0, 0, 0.02f*(sky.game.hideSkyscrapers?.2f:1));
-//                Renderer.fillRectWithBound(sky.x+decal.x, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y, sky.x+decal.x+50, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y+50, ResourceManager.getTexture("/textures/structures/damage/"+(decal.variant+1)+".png"),
-//                    sky.x, sky.y-(Skyscraper.floorHeight*sky.floorCount), sky.x+sky.width, sky.y+sky.height);
             }
         },
         WINDOW("window", 30){
             @Override
             void render(SkyscraperDecal decal, Skyscraper sky){
-                Renderer.setColor(1, 1, 1, sky.game.hideSkyscrapers?.1f:1);
-                int X = decal.variant;
-                int Y = X/10;
-                X -= Y*10;
-//                Renderer.fillRect(sky.x+decal.x, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y, sky.x+decal.x+8, sky.y-(Skyscraper.floorHeight*sky.floorCount)+decal.y+10, ResourceManager.getTexture("/textures/structures/skyscraper/decals/"+Game.theme.tex()+"/windows.png"), X/10f, Y/3f, (X+1)/10f, (Y+1)/3f);
             }
         };
         public final String tex;

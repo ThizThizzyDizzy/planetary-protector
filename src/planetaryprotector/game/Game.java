@@ -203,6 +203,7 @@ public class Game extends ThreeQuarterWorldLayer{
     float totalTime = 0;
     @Override
     public void renderWorldBackground(Vector3i chunk, double deltaTime){
+        Structure.flushPendingFaceCloses();
         //675x365
         int chunkWidth = 1350;
         int chunkHeight = 730;
@@ -228,6 +229,14 @@ public class Game extends ThreeQuarterWorldLayer{
     @Override
     public synchronized void render(double deltaTime){
         super.render(deltaTime);
+    }
+    @Override
+    public void cleanup(){
+        for(Structure structure : new ArrayList<>(structures)){
+            structure.closeCompositeFaces();
+        }
+        Structure.flushPendingFaceCloses();
+        super.cleanup();
     }
     @Deprecated
     public synchronized void renderBackground(){

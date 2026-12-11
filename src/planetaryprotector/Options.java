@@ -12,4 +12,5 @@ public class Options{
     public boolean autosave = true;
     public int health = 0;
     public boolean richPresence = true;
+    public boolean compositeStructures = true;
 }

@@ -1,0 +1,23 @@
+CompileCommand: exclude com/thizthizzydizzy/dizzyengine/graphics/batch/Batch.writeModelMatricies intx exclude = 1111
+2026-12-11T11:17:09.659898404 main INFO: [INIT] Starting terminal
+2026-12-11T11:17:09.671202029 main INFO: [INIT] Initializing GLFW
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.lwjgl.system.Library$$Lambda/0x0000000063077800 in an unnamed module (file:/home/thiz/NetBeansProjects/Dizzy-Engine/dist/lib/lwjgl.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.lwjgl.system.MemoryUtil (file:/home/thiz/NetBeansProjects/Dizzy-Engine/dist/lib/lwjgl.jar)
+WARNING: Please consider reporting this to the maintainers of class org.lwjgl.system.MemoryUtil
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+2026-12-11T11:17:09.777454246 main INFO: [INIT] Initializing window
+2026-12-11T11:17:09.778652454 main INFO: [INIT] Creating window
+2026-12-11T11:17:09.858481149 main INFO: [INIT] Initializing OpenGL
+[LWJGL] [ThreadLocalUtil] Unsupported JNI version detected, this may result in a crash. Please inform LWJGL developers.
+2026-12-11T11:17:09.878544014 main INFO: [INIT] Initializing Render Engine
+2026-12-11T11:17:09.883732890 main INFO: [INIT] Initializing Elements
+2026-12-11T11:17:09.902987663 main INFO: [INIT] Initializing Layers
+2026-12-11T11:17:09.903695508 main INFO: [INIT] Initializing Input
+RENDERER=llvmpipe (LLVM 23.1.4, 256 bits)
+DONE frames=70 first99=-1.0 bakes=0
+2026-12-11T11:17:26.666607484 main INFO: [DizzyEngine] Shutting down...

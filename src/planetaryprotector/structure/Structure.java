@@ -2,10 +2,15 @@ package planetaryprotector.structure;
 import com.thizthizzydizzy.dizzyengine.ResourceManager;
 import com.thizthizzydizzy.dizzyengine.graphics.Material;
 import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
+import com.thizthizzydizzy.dizzyengine.graphics.composite.CompositeFace;
+import com.thizthizzydizzy.dizzyengine.graphics.composite.CompositeLayer;
+import com.thizthizzydizzy.dizzyengine.graphics.composite.CompositeRenderable;
 import com.thizthizzydizzy.dizzyengine.world.flat.object.ThreeQuarterWorldObject;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import planetaryprotector.Options;
@@ -21,7 +26,16 @@ import planetaryprotector.particle.ParticleEffectType;
 import planetaryprotector.research.Research;
 import planetaryprotector.structure.task.Task;
 import planetaryprotector.structure.task.TaskAnimated;
-public abstract class Structure extends ThreeQuarterWorldObject{
+import planetaryprotector.structure.task.TaskRepair;
+import planetaryprotector.structure.task.TaskRepairAll;
+public abstract class Structure extends ThreeQuarterWorldObject implements CompositeRenderable{
+    private static final int COMPOSITE_TEXEL_SCALE = 1;
+    private static final ConcurrentLinkedQueue<CompositeFace> pendingFaceCloses = new ConcurrentLinkedQueue<>();
+    private CompositeFace topFace;
+    private CompositeFace frontFace;
+    private int topFaceWidth, topFaceHeight;
+    private int frontFaceWidth, frontFaceHeight;
+    private boolean lastUsesComposite = false;
     public ArrayList<StructureDamage> damages = new ArrayList<>();
     public Task task;
     //FIRE
@@ -54,13 +68,16 @@ public abstract class Structure extends ThreeQuarterWorldObject{
         this.type = type;
         this.level = level;
         this.upgrades.addAll(upgrades);
+        this.lastUsesComposite = usesComposite();
     }
     public void tick(){
         fire+=fireIncreaseRate;
         if(fire-fireDamage*type.getFireDestroyThreshold()*.1>=type.getFireDestroyThreshold()*.1){
             Vector3f pos = getRandSurfacePosition(game.rand);
-            damages.add(new StructureDamage(this, pos.x-25, pos.y-25));
-            ignite(new Vector3f(pos).add(getPosition()));
+            Vector3f worldPos = new Vector3f(pos).add(getPosition());
+            damages.add(new StructureDamage(this, worldPos.x-25, worldPos.y-worldPos.z-25));
+            updateCompositeState();
+            ignite(worldPos);
             fireDamage++;
         }
         if(damages.size()>=type.getDamageDestroyThreshold()){
@@ -141,6 +158,160 @@ public abstract class Structure extends ThreeQuarterWorldObject{
             }
         }
     }
+    public static void flushPendingFaceCloses(){
+        CompositeFace face;
+        while((face = pendingFaceCloses.poll())!=null){
+            face.close();
+        }
+    }
+    @Override
+    public boolean usesComposite(){
+        return !damages.isEmpty()||!upgrades.isEmpty();
+    }
+    public void updateCompositeState(){
+        boolean active = usesComposite();
+        if(active!=lastUsesComposite){
+            lastUsesComposite = active;
+            if(!active)closeCompositeFaces();
+            markDirty();
+        }
+    }
+    public void closeCompositeFaces(){
+        if(topFace!=null){
+            pendingFaceCloses.add(topFace);
+            topFace = null;
+            topFaceWidth = topFaceHeight = 0;
+        }
+        if(frontFace!=null){
+            pendingFaceCloses.add(frontFace);
+            frontFace = null;
+            frontFaceWidth = frontFaceHeight = 0;
+        }
+    }
+    @Override
+    public void remove(){
+        super.remove();
+        closeCompositeFaces();
+    }
+    protected float getRenderAlpha(){
+        return 1f;
+    }
+    private CompositeFace ensureTopFace(int width, int height){
+        if(topFace!=null&&(topFaceWidth!=width||topFaceHeight!=height)){
+            topFace.close();
+            topFace = null;
+        }
+        if(topFace==null){
+            topFace = new CompositeFace(width, height);
+            topFaceWidth = width;
+            topFaceHeight = height;
+        }
+        return topFace;
+    }
+    private CompositeFace ensureFrontFace(int width, int height){
+        if(frontFace!=null&&(frontFaceWidth!=width||frontFaceHeight!=height)){
+            frontFace.close();
+            frontFace = null;
+        }
+        if(frontFace==null){
+            frontFace = new CompositeFace(width, height);
+            frontFaceWidth = width;
+            frontFaceHeight = height;
+        }
+        return frontFace;
+    }
+    @Override
+    public void render(){
+        Vector3f pos = getPosition();
+        Vector3f size = getSize();
+        float alpha = getRenderAlpha();
+        if(size.y>0){
+            List<CompositeLayer> layers = new ArrayList<>();
+            collectTopFaceLayers(layers);
+            if(!layers.isEmpty()){
+                CompositeFace face = ensureTopFace(Math.max(1, Math.round(size.x*COMPOSITE_TEXEL_SCALE)), Math.max(1, Math.round(size.y*COMPOSITE_TEXEL_SCALE)));
+                face.setLayers(layers);
+                Matrix4f model = new Matrix4f().translate(pos.x-size.x/2f, pos.y-size.y/2f, pos.z+size.z).scale(size.x, size.y, 1f);
+                if(Options.options.compositeStructures)face.render(model, 1, 1, 1, alpha);
+                else face.renderDirect(model, 1, 1, 1, alpha);
+            }
+        }
+        if(size.z>0){
+            List<CompositeLayer> layers = new ArrayList<>();
+            collectFrontFaceLayers(layers);
+            if(!layers.isEmpty()){
+                CompositeFace face = ensureFrontFace(Math.max(1, Math.round(size.x*COMPOSITE_TEXEL_SCALE)), Math.max(1, Math.round(size.z*COMPOSITE_TEXEL_SCALE)));
+                face.setLayers(layers);
+                Matrix4f model = new Matrix4f().translate(pos.x-size.x/2f, pos.y+size.y/2f, pos.z+size.z).rotateX((float)(-Math.PI/2)).scale(size.x, size.z, 1f);
+                if(Options.options.compositeStructures)face.render(model, 1, 1, 1, alpha);
+                else face.renderDirect(model, 1, 1, 1, alpha);
+            }
+        }
+    }
+    protected void collectTopFaceLayers(List<CompositeLayer> layers){
+        Vector3f size = getSize();
+        float totalHeight = size.y+size.z;
+        float v2 = totalHeight>0?size.y/totalHeight:1f;
+        layers.add(new CompositeLayer("base:top", type.getTexture(), 0, 0, 1, 1, 1, 1, 1, 1, false, 0, 0, 1, v2));
+        for(Upgrade upgrade : type.upgrades){
+            int count = getUpgrades(upgrade);
+            if(count==0)continue;
+            layers.add(new CompositeLayer("upgrade:top:"+upgrade.name(), upgrade.getTexture(type, count), 0, 0, 1, 1, 1, 1, 1, 1, false, 0, 0, 1, v2));
+        }
+        addDamageLayers(layers, true);
+    }
+    protected void collectFrontFaceLayers(List<CompositeLayer> layers){
+        Vector3f size = getSize();
+        float totalHeight = size.y+size.z;
+        float v1 = totalHeight>0?size.y/totalHeight:0f;
+        layers.add(new CompositeLayer("base:front", type.getTexture(), 0, 0, 1, 1, 1, 1, 1, 1, false, 0, v1, 1, 1));
+        for(Upgrade upgrade : type.upgrades){
+            int count = getUpgrades(upgrade);
+            if(count==0)continue;
+            layers.add(new CompositeLayer("upgrade:front:"+upgrade.name(), upgrade.getTexture(type, count), 0, 0, 1, 1, 1, 1, 1, 1, false, 0, v1, 1, 1));
+        }
+        addDamageLayers(layers, false);
+    }
+    protected boolean isDamageDynamic(StructureDamage damage){
+        if(task instanceof TaskRepair repair)return repair.damage==damage;
+        if(task instanceof TaskRepairAll repairAll)return repairAll.isRepairing(damage);
+        return false;
+    }
+    protected void addDamageLayers(List<CompositeLayer> layers, boolean isTopFace){
+        if(damages.isEmpty())return;
+        Vector3f pos = getPosition();
+        Vector3f size = getSize();
+        float W = size.x;
+        float D = size.y;
+        float H = size.z;
+        if(W<=0||(isTopFace&&D<=0)||(!isTopFace&&H<=0))return;
+        float leftEdge = pos.x-W/2f;
+        float roofTop = pos.y-D/2f-H;
+        ArrayList<StructureDamage> snapshot = new ArrayList<>(damages);
+        for(StructureDamage damage : snapshot){
+            if(damage==null)continue;
+            float opacity = Math.max(0f, Math.min(1f, damage.opacity));
+            if(opacity<=0f)continue;
+            float rx = damage.x-leftEdge;
+            float ry = damage.y-roofTop;
+            if(rx+damage.size<=0||rx>=W)continue;
+            float left = rx/W;
+            float right = (rx+damage.size)/W;
+            float top, bottom;
+            if(isTopFace){
+                if(ry+damage.size<=0||ry>=D)continue;
+                top = ry/D;
+                bottom = (ry+damage.size)/D;
+            }else{
+                if(ry+damage.size<=D||ry>=D+H)continue;
+                top = (ry-D)/H;
+                bottom = (ry+damage.size-D)/H;
+            }
+            boolean dynamic = isDamageDynamic(damage);
+            layers.add(new CompositeLayer(damage.layerKey1, damage.getTexture1(), left, top, right, bottom, 0, 0, 0, opacity, dynamic));
+            layers.add(new CompositeLayer(damage.layerKey2, damage.getTexture2(), left, top, right, bottom, 0, 0, 0, opacity, dynamic));
+        }
+    }
     public void renderDamages(){
         Renderer.pushModel(new Matrix4f().translate(getPosition().x, getPosition().y, 0));
         for(StructureDamage damage : damages){
@@ -150,7 +321,7 @@ public abstract class Structure extends ThreeQuarterWorldObject{
     }
     @Override
     public boolean canInstance(ThreeQuarterWorldObject other){
-        return other instanceof Structure s && s.type==type&&s.getSize().equals(getSize())&&s.isStatic()&&isStatic(); // and many other things as well
+        return other instanceof Structure s && s.type==type&&s.getSize().equals(getSize())&&s.isStatic()&&isStatic()&&!usesComposite()&&!s.usesComposite(); // and many other things as well
     }
     @Deprecated // this is UI, it should not be rendered by the world
     protected void fakeDrawBar(float percent, float r, float g, float b){
@@ -179,6 +350,7 @@ public abstract class Structure extends ThreeQuarterWorldObject{
         for(var damage : state.damages){
             s.damages.add(StructureDamage.load(s, damage));
         }
+        s.updateCompositeState();
         s.fire = state.fire;
         s.fireDamage = state.fireDamage;
         s.fireIncreaseRate = state.fireIncreaseRate;
@@ -290,6 +462,7 @@ public abstract class Structure extends ThreeQuarterWorldObject{
      */
     public boolean onDamage(int x, int y){
         damages.add(new StructureDamage(this, x-25, y-25));
+        updateCompositeState();
         return true;
     }
     public void clearFires(){
@@ -416,6 +589,7 @@ public abstract class Structure extends ThreeQuarterWorldObject{
     public boolean buyUpgrade(Upgrade upgrade){
         if(!canBuyUpgrade(upgrade))return false;
         upgrades.add(upgrade);
+        updateCompositeState();
         game.refreshNetworks();
         return true;
     }

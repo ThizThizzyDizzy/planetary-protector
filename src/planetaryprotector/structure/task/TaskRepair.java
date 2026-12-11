@@ -74,6 +74,7 @@ public class TaskRepair extends Task{
             game.researchEvent(new ResearchEvent(ResearchEvent.Type.USE_RESOURCE, stack.item, stack.count));
         }
         structure.damages.remove(damage);
+        structure.updateCompositeState();
         structure.fire = structure.fireIncreaseRate = structure.fireDamage = 0;
         structure.clearFires();
     }
