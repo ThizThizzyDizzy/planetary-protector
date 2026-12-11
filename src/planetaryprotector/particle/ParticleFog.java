@@ -1,6 +1,5 @@
 package planetaryprotector.particle;
 import com.thizthizzydizzy.dizzyengine.DizzyEngine;
-import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
 import org.joml.Vector3f;
 import planetaryprotector.Options;
 import planetaryprotector.enemy.Enemy;
@@ -16,8 +15,7 @@ public class ParticleFog extends Particle{
         rotSpeed = game.rand.nextDouble()*10-5;
     }
     @Override
-    public void preRender(){
-        super.preRender();
+    public float[] getInstanceData(){
         var game = DizzyEngine.getLayer(Game.class);
         float lightness = 1;
         float redTint = 0;
@@ -68,7 +66,7 @@ public class ParticleFog extends Particle{
         if(Game.theme==Game.Theme.SNOWY){
             lightness = (float)Math.sqrt(lightness);
         }
-        Renderer.setColor(lightness, lightness-redTint, lightness-redTint, Options.options.fogIntensity);
+        return new float[]{lightness, lightness-redTint, lightness-redTint, opacity*Options.options.fogIntensity};
     }
     @Override
     public void tick(){
