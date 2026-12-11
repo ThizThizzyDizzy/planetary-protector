@@ -2,13 +2,18 @@ package planetaryprotector.enemy;
 import com.thizthizzydizzy.dizzyengine.ResourceManager;
 import com.thizthizzydizzy.dizzyengine.collision.AxisAlignedBoundingBox;
 import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
+import com.thizthizzydizzy.dizzyengine.graphics.Shader;
 import com.thizthizzydizzy.dizzyengine.world.object.SizedWorldObject;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL13.*;
 import planetaryprotector.Options;
 import planetaryprotector.game.Game;
 import planetaryprotector.particle.Particle;
 import planetaryprotector.particle.ParticleEffectType;
 public class Asteroid extends SizedWorldObject{
+    private static Shader shader;
     public AsteroidMaterial material;
     private boolean hit;
     public boolean drop = true;
@@ -29,7 +34,7 @@ public class Asteroid extends SizedWorldObject{
     public final float targetX, targetY;
     private final Game game;
     private static final int SPAWN_HEIGHT = 8000;
-    private int LAND_HEIGHT; // The Z level at which to raycast the collision.
+    private final int approachHeight;
     private boolean isFront;
     /**
      * @param x
@@ -41,11 +46,11 @@ public class Asteroid extends SizedWorldObject{
         this.game = game;
         this.targetX = x;
         this.targetY = y;
-        LAND_HEIGHT = (int)game.getCityBoundingBox().max.z+100;
-        setPosition(new Vector3f(x, y+SPAWN_HEIGHT, SPAWN_HEIGHT));
+        approachHeight = (int)game.getCityBoundingBox().max.z+100;
         setSize(new Vector3f(50, 50, 0));
         this.material = material;
         this.particulate = particulate;
+        setPosition(flightPosition(SPAWN_HEIGHT));
     }
     @Override
     public void render(){
@@ -54,25 +59,37 @@ public class Asteroid extends SizedWorldObject{
         float h = getSize().y;
         float v1 = 1-(frame/(float)frames);
         float v2 = 1-((frame+1f)/frames);
-        
         int stoneTex = ResourceManager.getTexture("/textures/asteroids/stone.png");
-        Renderer.setColor(1, 1, 1, 1);
-        
-        if(isFront){
-            Renderer.fillRectXZ(-w/2, -h/2, w/2, h/2, .01f, stoneTex, 0, v2, 1, v1);
-        }else{
-            Renderer.fillRect(-w/2, -h/2, w/2, h/2, stoneTex, 0, v1, 1, v2);
-        }
-        if(material.color!=null){
-            Renderer.setColor(material.color);
-            int oreTex = ResourceManager.getTexture("/textures/asteroids/ore.png");
+        var color = material.color;
+        int oreTex = color==null?0:ResourceManager.getTexture("/textures/asteroids/ore.png");
+        if(shader==null)shader = Shader.loadInternal("asteroid.vert", "asteroid.frag");
+        Renderer.setShader(shader);
+        Renderer.restoreView();
+        Renderer.restoreProjection();
+        shader.setUniform1i("ore", 1);
+        if(color==null)shader.setUniform4f("oreTint", 0, 0, 0, 0);
+        else shader.setUniform4f("oreTint", color.getRed()/255f, color.getGreen()/255f, color.getBlue()/255f, 1);
+
+        glActiveTexture(GL_TEXTURE1);
+        int previousTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
+        glBindTexture(GL_TEXTURE_2D, oreTex);
+        glActiveTexture(GL_TEXTURE0);
+        // Lift impact sprites clear of the struck face along the view ray.
+        float lift = hit?.25f:0;
+        Renderer.pushModel(new Matrix4f().translation(0, lift*game.getShearFactor(), lift));
+        try{
             if(isFront){
-                Renderer.fillRectXZ(-w/2, -h/2, w/2, h/2, .01f, oreTex, 0, v2, 1, v1);
+                Renderer.fillRectXZ(-w/2, -h/2, w/2, h/2, 0, stoneTex, 0, v2, 1, v1);
             }else{
-                Renderer.fillRect(-w/2, -h/2, w/2, h/2, oreTex, 0, v1, 1, v2);
+                Renderer.fillRect(-w/2, -h/2, w/2, h/2, stoneTex, 0, v1, 1, v2);
             }
+        }finally{
+            Renderer.popModel();
+            Renderer.resetShader();
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, previousTexture);
+            glActiveTexture(GL_TEXTURE0);
         }
-        Renderer.setColor(1, 1, 1, 1);
     }
     public org.joml.Vector2f getCenter(){
         return new org.joml.Vector2f(targetX, targetY);
@@ -86,39 +103,34 @@ public class Asteroid extends SizedWorldObject{
             }
             return;
         }
-        Vector3f pos = getPosition();
-        float lastX = pos.x;
-        float lastY = pos.y;
-        float lastZ = pos.z;
-        pos.z -= (SPAWN_HEIGHT-LAND_HEIGHT)/(float)hitFrame;
-        if(pos.z<=0)pos.z = 0;
-        pos.y = targetY+pos.z; //TODO include skew factor
+        Vector3f previous = getPosition();
+        Vector3f pos;
+        if(frame==hitFrame){
+            hit = true;
+            var raycast = game.damage((int)targetX, (int)targetY, drop?material:null);
+            isFront = raycast.hitFront;
+            pos = raycast.hitPosition;
+        }else{
+            float height = SPAWN_HEIGHT-(SPAWN_HEIGHT-approachHeight)*(frame/(float)hitFrame);
+            pos = flightPosition(height);
+        }
         if(isParticulate()){
-            float offset = (pos.z-LAND_HEIGHT)/100;
-            pos.x = targetX-offset;
-            pos.y-=offset;
-            
-            float dX = (pos.x-lastX)/particleResolution;
-            float dY = (pos.y-lastY)/particleResolution;
-            float dZ = (pos.z-lastZ)/particleResolution;
             for(int i = 0; i<particleResolution; i++){
-                float X = lastX+dX*i;
-                float Y = lastY+dY*i;
-                float Z = lastZ+dZ*i;
-                Particle particle = new Particle(game, (int)X, (int)Y, ParticleEffectType.SMOKE);
-                particle.setPosition(new Vector3f(X, Y, Z));
+                Vector3f trail = previous.lerp(pos, i/(float)particleResolution, new Vector3f());
+                Particle particle = new Particle(game, (int)trail.x, (int)trail.y, ParticleEffectType.SMOKE);
+                particle.setPosition(trail);
                 particle.setSize(new Vector3f(25, 25, 25));
                 game.addParticleEffect(particle);
             }
         }
         setPosition(pos);
-        if(frame>=hitFrame&&!hit){
-            hit = true;
-            var raycast = game.damage((int)targetX, (int)targetY, drop?material:null);
-            if(raycast.hitFront)isFront = true;
-            setPosition(raycast.hitPosition);
+        if(hit){
             game.pushParticles((int)targetX, (int)targetY, getSize().x*2, getSize().x/8, Particle.PushCause.ASTEROID);
         }
+    }
+    private Vector3f flightPosition(float height){
+        float offset = isParticulate()?(height-approachHeight)/100:0;
+        return new Vector3f(targetX-offset, targetY+height*game.getShearFactor()-offset, height);
     }
     @Override
     public AxisAlignedBoundingBox getAxisAlignedBoundingBox(){

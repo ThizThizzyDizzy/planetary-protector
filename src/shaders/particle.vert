@@ -10,9 +10,9 @@ layout (std430, binding = 1) buffer InstanceData {
     vec4 colors[];
 };
 
-out vec3 ourNormal;
 out vec2 texCoord;
 out vec4 instanceColor;
+flat out float softDepth;
 
 uniform mat4 model;
 uniform mat4 view;
@@ -21,15 +21,15 @@ uniform mat4 projection;
 void main(){
 #ifdef INSTANCED
     mat4 instanceModel = models[gl_InstanceID];
-    if (instanceModel[3][3] == 0.0) { 
-        instanceModel = mat4(1.0); // Force identity if data is missing
-    }
-    gl_Position = projection * view * instanceModel * vec4(aPos, 1.0);
     instanceColor = colors[gl_InstanceID];
 #else
-    gl_Position = projection * view * model * vec4(aPos, 1.0);
+    mat4 instanceModel = model;
     instanceColor = vec4(1.0);
 #endif
-    ourNormal = aNormal;
+    gl_Position = projection * view * instanceModel * vec4(aPos, 1.0);
+    // Move depth toward the front of the puff without changing its screen position.
+    float radius = length(instanceModel[0].xyz) * 0.25;
+    softDepth = abs(projection[2][2] * view[2][2]) * radius * 0.5;
+    gl_Position.z -= 1.5 * softDepth * gl_Position.w;
     texCoord = aTexCoord;
 }

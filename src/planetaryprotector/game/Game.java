@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -43,6 +44,7 @@ import planetaryprotector.item.Item;
 import planetaryprotector.item.ItemStack;
 import planetaryprotector.menu.MenuGame;
 import planetaryprotector.particle.Particle;
+import planetaryprotector.particle.ParticleDepth;
 import planetaryprotector.particle.ParticleFog;
 import planetaryprotector.research.Research;
 import planetaryprotector.research.ResearchEvent;
@@ -149,6 +151,7 @@ public class Game extends ThreeQuarterWorldLayer{
     public List<Asteroid> asteroids;
     public ArrayList<ShootingStar> shootingStars = new ArrayList<>();
     public final List<Particle> particles;
+    private static final ParticleDepth particleDepth = new ParticleDepth();
     public boolean hideSkyscrapers = false;
     public boolean showPowerNetworks = false;
     private int saveTimer = 0;
@@ -213,6 +216,7 @@ public class Game extends ThreeQuarterWorldLayer{
         int top = (int)(bbox.min.y/chunkHeight-1);
         int right = (int)(bbox.max.x/chunkWidth+1);
         int bottom = (int)(bbox.max.y/chunkHeight+1);
+        Renderer.setColor(1, 1, 1, 1);
         for(int x = left; x<right; x++){
             for(int y = top; y<bottom; y++){
                 Renderer.fillXYRect(x*chunkWidth, y*chunkHeight, x*chunkWidth+chunkWidth, y*chunkHeight+chunkHeight, -1, Game.theme.getBackgroundTexture(level));
@@ -235,14 +239,33 @@ public class Game extends ThreeQuarterWorldLayer{
     protected void drawObjects(){
         // render() holds the same lock as addObject() and removeObject().
         var batches = batcher.batch(new ArrayList<>(getObjects()));
-        // Particles blend without writing depth. Draw all building faces first
-        // so their depth can occlude particles that are behind them.
+        boolean hasParticles = false;
         for(var batch : batches){
-            if(!(batch.objects.getFirst() instanceof Particle))batch.render();
+            if(batch.objects.getFirst() instanceof Particle){
+                hasParticles = true;
+            }else if(!(batch.objects.getFirst() instanceof Asteroid)){
+                batch.render();
+            }
         }
         for(var batch : batches){
-            if(batch.objects.getFirst() instanceof Particle)batch.render();
+            if(batch.objects.getFirst() instanceof Asteroid)batch.render();
         }
+        var screen = DizzyEngine.screenSize;
+        if(hasParticles&&screen.x>0&&screen.y>0){
+            // Smoke samples the depth of buildings and visible meteor pixels.
+            particleDepth.render(screen.x, screen.y, () -> {
+                for(var batch : batches){
+                    if(batch.objects.getFirst() instanceof Particle){
+                        batch.objects.sort(Comparator.comparingDouble(p -> ((Particle)p).getBlendDepth()));
+                        batch.render();
+                    }
+                }
+            });
+        }
+        // The renderer caches color across shader switches. Resend white to the
+        // default program for the next layer's draws.
+        Renderer.setColor(0, 0, 0, 1);
+        Renderer.setColor(1, 1, 1, 1);
     }
     @Override
     public synchronized <T extends WorldObject> void addObject(T object){

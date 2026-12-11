@@ -69,11 +69,17 @@ public class Skyscraper extends Structure implements StructureDemolishable{
                     fire.fading = true;
                 }
             }
+            var center = getPosition();
+            var footprint = getSize();
             for(int i = 0; i<Options.options.particles*4+1; i++){
-                float sx = getPosition().x+(game.rand.nextFloat()-.5f)*getSize().x;
-                float sy = getPosition().y+(game.rand.nextFloat()-.5f)*getSize().y;
+                float sx = center.x-footprint.x/2+game.rand.nextInt((int)footprint.x);
+                float sy = center.y-footprint.y/2+game.rand.nextInt((int)footprint.y);
                 Particle smoke = new Particle(game, (int)sx, (int)sy, ParticleEffectType.SMOKE, 1);
-                smoke.setPosition(new Vector3f(sx, sy, 10));
+                // The legacy renderer doubled the 50-unit particle dimensions.
+                smoke.setSize(new Vector3f(100));
+                // Carry dust past the front edge and lift the front of the cloud along the view ray.
+                float smokeHeight = Math.max(0, sy-center.y);
+                smoke.setPosition(new Vector3f(sx, sy+5+smokeHeight*game.getShearFactor(), smokeHeight));
                 game.addParticleEffect(smoke);
             }
             var bbox = getAxisAlignedBoundingBox();

@@ -6,7 +6,6 @@ import com.thizthizzydizzy.dizzyengine.graphics.Material;
 import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
 import com.thizthizzydizzy.dizzyengine.graphics.Shader;
 import com.thizthizzydizzy.dizzyengine.graphics.batch.Instanceable;
-import com.thizthizzydizzy.dizzyengine.graphics.image.Color;
 import com.thizthizzydizzy.dizzyengine.graphics.mesh.Mesh;
 import com.thizthizzydizzy.dizzyengine.graphics.mesh.builder.AxialQuadMeshBuilder;
 import com.thizthizzydizzy.dizzyengine.world.object.SizedWorldObject;
@@ -15,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL11;
 import planetaryprotector.Options;
 import planetaryprotector.game.Game;
 import planetaryprotector.structure.Structure;
@@ -262,7 +260,7 @@ public class Particle extends SizedWorldObject implements Instanceable{
             float dZ = (nextSqrt-prevSqrt)*10f/game.getShearFactor();
             setPosition(getPosition().add(3, 0, dZ));
             rotation = age*10;
-            opacity = 1-(age/200f);
+            opacity = Math.min(1, age/8f)*(1-age/200f);
             if(opacity<=0){
                 remove();
             }
@@ -307,7 +305,11 @@ public class Particle extends SizedWorldObject implements Instanceable{
     }
     @Override
     public boolean canInstance(WorldObject other){
-        return other instanceof Particle p&&p.type==type&&p.strength==strength&&p.getSize().equals(getSize());
+        return other instanceof Particle;
+    }
+    public double getBlendDepth(){
+        // Keep the emissive core visible through its newly emitted smoke.
+        return getPosition().z+(type==ParticleEffectType.FIRE?getSize().x/2:0);
     }
     private Mesh mesh;
     @Override
@@ -317,40 +319,29 @@ public class Particle extends SizedWorldObject implements Instanceable{
     }
     @Override
     public float[] getInstanceData(){
+        if(type==ParticleEffectType.SMOKE)return new float[]{0, 0, 0, opacity};
+        if(type==ParticleEffectType.FIRE)return new float[]{1, .5f, 0, opacity};
         if(type==ParticleEffectType.FIRE_SMOKE){
             float r = Math.max(0, Math.min(1, (10-age)/10f));
             float g = Math.max(0, Math.min(1, (10-age)/20f));
             return new float[]{r, g, 0, opacity};
         }
+        if(type==ParticleEffectType.CLOUD){
+            float lightness = 1-((strength-(rainThreshold*(3/4f)))/50);
+            if(Game.theme==Game.Theme.SNOWY)lightness = (float)Math.sqrt(lightness);
+            return new float[]{lightness, lightness, lightness, opacity*Options.options.cloudIntensity};
+        }
         return new float[]{1, 1, 1, opacity};
     }
     protected Mesh generateMesh(){
         var builder = new AxialQuadMeshBuilder();
-        builder.quadXY(-getSize().x/2, -getSize().y/2, getSize().x/2, getSize().y/2, 0, true, 0, 0, 1, 1);
+        builder.quadXY(-.5f, -.5f, .5f, .5f, 0, true, 0, 0, 1, 1);
         return builder.build();
     }
     @Override
-    public void preRender(){
-        GL11.glDepthMask(false);
-        switch(type){
-            case SMOKE -> Renderer.setColor(Color.BLACK, 1);
-            case FIRE -> Renderer.setColor(1, .5f, 0, 1);
-            case CLOUD -> {
-                float lightness = 1-((strength-(rainThreshold*(3/4f)))/50);
-                if(Game.theme==Game.Theme.SNOWY)
-                    lightness = (float)Math.sqrt(lightness);
-                Renderer.setColor(lightness, lightness, lightness, Options.options.cloudIntensity);
-            }
-            default -> Renderer.setColor(Color.WHITE, 1);
-        }
-    }
-    @Override
-    public void postRender(){
-        GL11.glDepthMask(true);
-    }
-    @Override
     public Matrix4f getModelMatrix(){
-        return super.getModelMatrix().rotate((float)Math.toRadians(rotation), 0, 0, 1);
+        var size = getSize();
+        return super.getModelMatrix().rotateZ((float)Math.toRadians(rotation)).scale(size.x, size.y, 1);
     }
     private static class Lightning{
         public LightningLine line = null;
