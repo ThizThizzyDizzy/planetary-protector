@@ -356,7 +356,7 @@ public class MenuGame extends Menu{
         if(action!=GLFW_PRESS)return;
         switch(key){
             case Controls.hideSkyscrapers:
-                game.hideSkyscrapers = !game.hideSkyscrapers;
+                game.setHideSkyscrapers(!game.hideSkyscrapers);
                 break;
             case Controls.showPowerNetworks:
                 game.showPowerNetworks = !game.showPowerNetworks;

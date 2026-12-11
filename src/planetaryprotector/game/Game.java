@@ -1711,6 +1711,14 @@ public class Game extends ThreeQuarterWorldLayer{
             research.event(event);
         }
     }
+    public synchronized void setHideSkyscrapers(boolean hide){
+        hideSkyscrapers = hide;
+        for(Structure structure : structures){
+            if(structure instanceof Skyscraper){
+                structure.setStatic(!hide);
+            }
+        }
+    }
     @Deprecated
     public synchronized Structure getMouseoverStructure(double x, double y){
         Structure hit = null;

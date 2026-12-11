@@ -1,9 +1,12 @@
 package planetaryprotector.structure;
+import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
 import com.thizthizzydizzy.dizzyengine.graphics.mesh.Mesh;
 import com.thizthizzydizzy.dizzyengine.graphics.mesh.builder.AxialQuadMeshBuilder;
+import com.thizthizzydizzy.dizzyengine.world.flat.object.ThreeQuarterWorldObject;
 import java.util.ArrayList;
 import java.util.Iterator;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 import planetaryprotector.game.Action;
 import planetaryprotector.game.Game;
 import planetaryprotector.game.GameState;
@@ -28,7 +31,7 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         //briefly make it not static to supress the warning
         setStatic(false);
         setSize(new Vector3f(100, 100, getStructureHeight()));
-        setStatic(true);
+        setStatic(!game.hideSkyscrapers);
     }
     @Override
     public void tick(){
@@ -238,6 +241,24 @@ public class Skyscraper extends Structure implements StructureDemolishable{
         int dusts = game.rand.nextInt((10+floorCount)*10);
         for(int i = 0; i<dusts; i++){
             tryAdd(new SkyscraperDecal(game.rand.nextInt(150)-50, game.rand.nextInt(100+floorCount*floorHeight+50)-50, SkyscraperDecal.Type.DUST, game.rand.nextInt(SkyscraperDecal.Type.DUST.variants)));
+        }
+    }
+    @Override
+    public boolean canInstance(ThreeQuarterWorldObject other){
+        return other instanceof Skyscraper s&&s.getSize().equals(getSize())&&s.isStatic()==isStatic();
+    }
+    @Override
+    public void preRender(){
+        if(game.hideSkyscrapers){
+            GL11.glDepthMask(false);
+            Renderer.setColor(1, 1, 1, .2f);
+        }
+    }
+    @Override
+    public void postRender(){
+        if(game.hideSkyscrapers){
+            GL11.glDepthMask(true);
+            Renderer.setColor(1, 1, 1, 1);
         }
     }
     @Override
