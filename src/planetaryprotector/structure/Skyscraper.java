@@ -57,10 +57,14 @@ public class Skyscraper extends Structure implements StructureDemolishable{
                 damage.x += dx;
             }
             distanceFallen += fallSpeed;
+            float frontY = getPosition().y+getSize().y/2;
             for(Iterator<Particle> it = fires.iterator(); it.hasNext();){
                 Particle fire = it.next();
-                fire.setPosition(fire.getPosition().add(dx, 0, -fallSpeed));
-                if(fire.getPosition().z<=0){
+                Vector3f firePos = fire.getPosition().add(dx, 0, -fallSpeed);
+                fire.setPosition(firePos);
+                // Façade fire billboards are shifted along the view ray to render in front of the wall.
+                float fireGroundZ = Math.max(0, firePos.y-frontY)/game.getShearFactor();
+                if(firePos.z<=fireGroundZ){
                     it.remove();
                     fire.fading = true;
                 }
