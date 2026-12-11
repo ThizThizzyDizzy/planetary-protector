@@ -8,6 +8,7 @@ import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
 import com.thizthizzydizzy.dizzyengine.graphics.image.Color;
 import com.thizthizzydizzy.dizzyengine.logging.Logger;
 import com.thizthizzydizzy.dizzyengine.world.flat.ThreeQuarterWorldLayer;
+import com.thizthizzydizzy.dizzyengine.world.object.WorldObject;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
@@ -229,6 +230,27 @@ public class Game extends ThreeQuarterWorldLayer{
     @Override
     public synchronized void render(double deltaTime){
         super.render(deltaTime);
+    }
+    @Override
+    protected void drawObjects(){
+        // render() holds the same lock as addObject() and removeObject().
+        var batches = batcher.batch(new ArrayList<>(getObjects()));
+        // Particles blend without writing depth. Draw all building faces first
+        // so their depth can occlude particles that are behind them.
+        for(var batch : batches){
+            if(!(batch.objects.getFirst() instanceof Particle))batch.render();
+        }
+        for(var batch : batches){
+            if(batch.objects.getFirst() instanceof Particle)batch.render();
+        }
+    }
+    @Override
+    public synchronized <T extends WorldObject> void addObject(T object){
+        super.addObject(object);
+    }
+    @Override
+    public synchronized <T extends WorldObject> void removeObject(T object){
+        super.removeObject(object);
     }
     @Override
     public void cleanup(){
