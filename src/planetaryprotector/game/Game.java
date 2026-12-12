@@ -4,7 +4,9 @@ import com.thizthizzydizzy.dizzyengine.MathUtil;
 import com.thizthizzydizzy.dizzyengine.ResourceManager;
 import com.thizthizzydizzy.dizzyengine.collision.AxisAlignedBoundingBox;
 import com.thizthizzydizzy.dizzyengine.debug.performance.PerformanceTracker;
+import com.thizthizzydizzy.dizzyengine.graphics.Material;
 import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
+import com.thizthizzydizzy.dizzyengine.graphics.Shader;
 import com.thizthizzydizzy.dizzyengine.graphics.image.Color;
 import com.thizthizzydizzy.dizzyengine.logging.Logger;
 import com.thizthizzydizzy.dizzyengine.world.flat.ThreeQuarterWorldLayer;
@@ -25,6 +27,7 @@ import java.util.Random;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector3i;
+import org.lwjgl.opengl.GL11;
 import planetaryprotector.Expedition;
 import planetaryprotector.GameObject;
 import planetaryprotector.Options;
@@ -68,6 +71,7 @@ import planetaryprotector.structure.task.TaskSpecialUpgrade;
 import planetaryprotector.structure.task.TaskType;
 import planetaryprotector.structure.task.TaskUpgrade;
 public class Game extends ThreeQuarterWorldLayer{
+    private static Shader worldTextureShader;
     //<editor-fold defaultstate="collapsed" desc="Variables">
     public List<DroppedItem> droppedItems;
     public int droppedItemStaticTimer = 0;
@@ -156,7 +160,6 @@ public class Game extends ThreeQuarterWorldLayer{
     public boolean showPowerNetworks = false;
     private int saveTimer = 0;
     private static final int saveInterval = 20*60;
-    public ArrayList<TaskAnimation> animationsToRemove = new ArrayList<>();
     public static Theme theme = Theme.NORMAL;
     public ShieldGenerator setTarget;
     public ArrayList<ItemStack> resources = new ArrayList<>();
@@ -238,15 +241,44 @@ public class Game extends ThreeQuarterWorldLayer{
     @Override
     protected void drawObjects(){
         // render() holds the same lock as addObject() and removeObject().
-        var batches = batcher.batch(new ArrayList<>(getObjects()));
+        if(worldTextureShader==null)worldTextureShader = Shader.loadInternal("vert.shader", "world-texture.frag");
+        var objects = new ArrayList<>(getObjects());
+        for(WorldObject object : objects){
+            if(object instanceof Structure||object instanceof DroppedItem){
+                Material material = object.getMaterial();
+                if(material.shader==null)object.setMaterial(new Material(worldTextureShader, material.texture));
+            }
+        }
+        var batches = batcher.batch(objects);
         boolean hasParticles = false;
         for(var batch : batches){
             if(batch.objects.getFirst() instanceof Particle){
                 hasParticles = true;
-            }else if(!(batch.objects.getFirst() instanceof Asteroid)){
+            }else if(!(batch.objects.getFirst() instanceof Asteroid||batch.objects.getFirst() instanceof DroppedItem)){
                 batch.render();
             }
         }
+        // Use depth bias to separate coplanar surfaces without moving their textures.
+        // Cleanup frames sit above the wreck, and loot sits above both the frame and the ground.
+        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+        try{
+            GL11.glPolygonOffset(0, -4);
+            Renderer.setShader(worldTextureShader);
+            Renderer.restoreProjection();
+            Renderer.restoreView();
+            for(TaskAnimation animation : taskAnimations)animation.draw();
+
+            GL11.glPolygonOffset(0, -8);
+            for(var batch : batches){
+                if(batch.objects.getFirst() instanceof DroppedItem)batch.render();
+            }
+        }finally{
+            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+            GL11.glPolygonOffset(0, 0);
+        }
+        Renderer.setShader(worldTextureShader);
+        for(Worker worker : workers)worker.draw();
+        Renderer.resetShader();
         for(var batch : batches){
             if(batch.objects.getFirst() instanceof Asteroid)batch.render();
         }
@@ -299,27 +331,11 @@ public class Game extends ThreeQuarterWorldLayer{
     }
     @Deprecated
     public synchronized void fakeRenderWorld(Vector3i chunk, double deltaTime){
-        PerformanceTracker.push("FAKE Task Animations");
-        for(TaskAnimation anim : taskAnimations){
-            if(anim.task.isInBackground())anim.draw();
-        }
-        PerformanceTracker.pop();
         ArrayList<GameObject> mainLayer = new ArrayList<>();
-        mainLayer.addAll(workers);
         for(Enemy e : enemies){
             if(e instanceof EnemyAlien)mainLayer.add(e);
         }
         Collections.sort(mainLayer, (GameObject o1, GameObject o2) -> (o1.y+o1.height/2)-(o2.y+o2.height/2));
-        for(TaskAnimation anim : taskAnimations){
-            if(anim.task.isInBackground())continue;
-            int index = mainLayer.indexOf(anim.task.structure);
-            mainLayer.add(index+1, anim);
-        }
-        for(TaskAnimation anim : taskAnimations){
-            if(anim.task.type==TaskType.SKYSCRAPER_ADD_FLOOR){
-                anim.task.anim = anim;
-            }
-        }
         var viewBbox = getViewBoundingBox();
         PerformanceTracker.push("FAKE main layer");
         for(GameObject o : mainLayer){
@@ -671,8 +687,7 @@ public class Game extends ThreeQuarterWorldLayer{
             meteorTimer++;
         }
 //</editor-fold>
-        taskAnimations.removeAll(animationsToRemove);
-        animationsToRemove.clear();
+        taskAnimations.removeIf(TaskAnimation::isDone);
         //<editor-fold defaultstate="collapsed" desc="Expeditions">
         if(pendingExpedition!=null&&workers.size()>1){
             for(Worker worker : workers){
@@ -940,7 +955,7 @@ public class Game extends ThreeQuarterWorldLayer{
         Renderer.drawCenteredText(left, top, right, bottom, str);
     }
     public void startAnim(TaskAnimated task){
-        taskAnimations.add(new TaskAnimation(this, task));
+        taskAnimations.add(new TaskAnimation(task));
     }
     public boolean safe(Worker worker){
         if(superSafe(worker))return true;

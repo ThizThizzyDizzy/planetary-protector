@@ -54,6 +54,10 @@ public class DroppedItem extends SizedWorldObject implements Instanceable{
         Renderer.setColor(Color.WHITE, opacity);
     }
     @Override
+    public void postRender(){
+        Renderer.setColor(Color.WHITE);
+    }
+    @Override
     public boolean canInstance(WorldObject other){
         return other instanceof DroppedItem i&&i.item==item&&i.opacity==opacity;
     }

@@ -4,6 +4,7 @@ import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
+import org.joml.Vector3f;
 import planetaryprotector.GameObject;
 import planetaryprotector.enemy.Asteroid;
 import planetaryprotector.game.Game;
@@ -31,7 +32,8 @@ public class Worker extends GameObject{
     }
     @Override
     public void draw(){
-        Renderer.fillRect(x, y, x+width, y+height, ResourceManager.getTexture("/textures/worker.png"));
+        if(dead)return;
+        Renderer.fillRectXZ(x, 0, x+width, height, y+height, ResourceManager.getTexture("/textures/worker.png"), 0, 1, 1, 0);
     }
     public void tick(){
         if(dead){
@@ -162,9 +164,6 @@ public class Worker extends GameObject{
         }
 //</editor-fold>
         if(!game.safe(this)){
-            if(grabbedItem!=null){
-                game.addItem(grabbedItem);
-            }
             dropItem();
             targetItem = null;
             //<editor-fold defaultstate="collapsed" desc="Run">
@@ -183,9 +182,6 @@ public class Worker extends GameObject{
         //<editor-fold defaultstate="collapsed" desc="Movement">
         if(target!=null&&runningFrom==null){
             move(target);
-            if(grabbedItem!=null){
-                grabbedItem.setPosition(new org.joml.Vector3f(x, y, 10));
-            }
             if(getCenter().distance(target[0],target[1])<=workerSpeed){
                 target = null;
             }
@@ -253,6 +249,8 @@ public class Worker extends GameObject{
     private void dropItem(){
         if(grabbedItem==null)return;
         if(!grabbedItem.dead){
+            var center = getCenter();
+            grabbedItem.setPosition(new Vector3f(center.x, center.y, 0));
             game.addItem(grabbedItem);
         }
         grabbedItem = null;

@@ -1,44 +1,46 @@
 package planetaryprotector.structure.task;
 import com.thizthizzydizzy.dizzyengine.graphics.Renderer;
-import planetaryprotector.GameObject;
+import org.joml.Matrix4f;
 import planetaryprotector.anim.Animation;
-import planetaryprotector.game.Game;
-import planetaryprotector.structure.Skyscraper;
-import planetaryprotector.structure.StructureType;
-public class TaskAnimation extends GameObject{
-    public final Animation anim;
-    public int frame = 0;
-    public final TaskAnimated task;
-    public TaskAnimation(Game game, TaskAnimated task){
-        super(game, (int)(task.structure.getPosition().x-task.structure.getSize().x/2), (int)(task.structure.getPosition().y-task.structure.getSize().y/2)-(task.getHeight()-100)-(task.structure.type==StructureType.SKYSCRAPER?(((Skyscraper)task.structure).floorCount*Skyscraper.floorHeight):0), (int)task.structure.getSize().x, task.getHeight());
-        anim = task.getAnimation();
+public class TaskAnimation{
+    private final Animation animation;
+    private final TaskAnimated task;
+    public TaskAnimation(TaskAnimated task){
+        animation = task.getAnimation();
         this.task = task;
         task.anim = this;
     }
-    @Override
-    public final void draw(){
-        if(!game.paused){
-            if(task.progress()>=1){
-                game.animationsToRemove.add(this);
-            }
-            if(task.cancelled||anim.isEmpty()){
-                game.animationsToRemove.add(this);
-                return;
-            }
-        }
-        renderAnim();
+    public boolean isDone(){
+        return task.finished||task.cancelled||task.structure.isDead()||animation.isEmpty();
     }
-    private void renderAnim(){
-        frame = (int)Math.round(task.progress()*(anim.length()-1));
-        if(frame<0){
-            frame = 0;
+    public void draw(){
+        if(isDone())return;
+        int lastFrame = animation.length()-1;
+        int frame = Math.clamp(Math.round(task.progress()*lastFrame), 0, lastFrame);
+        int texture = animation.getTexture(frame);
+        var position = task.structure.getPosition();
+        var size = task.structure.getSize();
+        float left = position.x-size.x/2;
+        float right = position.x+size.x/2;
+        float back = position.y-size.y/2;
+        float front = position.y+size.y/2;
+        float base = position.z;
+        if(task instanceof TaskSkyscraperAddFloor)base += size.z;
+        float roof = base+Math.max(0, task.getHeight()-size.y);
+        float roofV = 1-Math.min(1, size.y/task.getHeight());
+        float u1 = task.getVariant()/(float)task.getVariants();
+        float u2 = (task.getVariant()+1)/(float)task.getVariants();
+
+        if(roofV==0&&u1==0&&u2==1){
+            Renderer.fillXYRect(left, back, right, front, roof, texture);
+        }else{
+            // The UV-aware 2D rectangle helper adds one unit of Z.
+            Renderer.pushModel(new Matrix4f().translation(0, 0, roof-1));
+            Renderer.fillRect(left, back, right, front, texture, u1, roofV, u2, 1);
+            Renderer.popModel();
         }
-        if(anim.isEmpty())return;
-        if(task.progress()==0)drawFrame(anim.getTexture(0));
-        else
-            drawFrame(anim.getTexture(frame));
-    }
-    private void drawFrame(int texture){
-        Renderer.fillRect(x, y, x+width, y+height, texture, task.getVariant()/(float)task.getVariants(), 0, (task.getVariant()+1)/(float)task.getVariants(), 1);
+        if(roof>base){
+            Renderer.fillRectXZ(left, base, right, roof, front, texture, u1, roofV, u2, 0);
+        }
     }
 }
