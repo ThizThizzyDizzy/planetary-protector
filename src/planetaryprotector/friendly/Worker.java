@@ -77,6 +77,9 @@ public class Worker extends GameObject{
         }
 //</editor-fold>
         //<editor-fold defaultstate="collapsed" desc="return - Working">
+        if(task!=null&&(task.finished||task.cancelled)){
+            task = null;
+        }
         if(task!=null){
             if(grabbedItem!=null){
                 dropItem();
@@ -92,23 +95,21 @@ public class Worker extends GameObject{
         }
 //</editor-fold>
         //<editor-fold defaultstate="collapsed" desc="return - Going to work">
-        if(targetTask!=null&&targetTask.finished){
+        if(targetTask!=null&&(targetTask.finished||targetTask.cancelled)){
             targetTask = null;
         }
         if(targetTask!=null){
             if(grabbedItem!=null){
                 dropItem();
             }
-//            int[] loc = new int[]{targetTask.structure.x+targetTask.structure.width/2,targetTask.structure.y+targetTask.structure.height/2};
-//            //<editor-fold defaultstate="collapsed" desc="Movement">
-//            if(loc!=null){
-//                move(loc);
-//                if(getCenter().distance(loc[0], loc[1])<=25){
-//                    task = targetTask;
-//                    targetTask = null;
-//                }
-//            }
-////</editor-fold>
+            int[] loc = new int[]{(int)targetTask.structure.getPosition().x, (int)targetTask.structure.getPosition().y};
+            //<editor-fold defaultstate="collapsed" desc="Movement">
+            move(loc);
+            if(getCenter().distance(loc[0], loc[1])<=25){
+                task = targetTask;
+                targetTask = null;
+            }
+            //</editor-fold>
             return;
         }
 //</editor-fold>

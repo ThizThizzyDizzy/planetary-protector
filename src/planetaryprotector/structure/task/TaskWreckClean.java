@@ -3,7 +3,10 @@ import planetaryprotector.game.Game;
 import planetaryprotector.structure.Wreck;
 import java.util.ArrayList;
 import planetaryprotector.anim.Animation;
+import planetaryprotector.item.DroppedItem;
+import planetaryprotector.item.Item;
 import planetaryprotector.item.ItemStack;
+import planetaryprotector.structure.Plot;
 public class TaskWreckClean extends TaskAnimated{
     private final Wreck wreck;
     public TaskWreckClean(Wreck wreck){
@@ -43,26 +46,22 @@ public class TaskWreckClean extends TaskAnimated{
     @Override
     public void work(){
         progress++;
-//        if(wreck.ingots>0){
-//            int itemX = structure.x+game.rand.nextInt(79)+11;
-//            int itemY = structure.y+game.rand.nextInt(79)+11;
-//            itemX-=5;
-//            itemY-=5;
-//            game.addItem(new DroppedItem(game, itemX, itemY, Item.ironIngot));
-//            wreck.ingots--;
-//        }
+        if(wreck.ingots>0){
+            float itemX = structure.getPosition().x-structure.getSize().x/2+game.rand.nextInt(79)+11;
+            float itemY = structure.getPosition().y-structure.getSize().y/2+game.rand.nextInt(79)+11;
+            game.addItem(new DroppedItem(game, itemX, itemY, Item.ironIngot));
+            wreck.ingots--;
+        }
     }
     @Override
     public void finish(){
-//        game.replaceStructure(structure, new Plot(game, structure.x, structure.y));
-//        while(wreck.ingots>0){
-//            int itemX = structure.x+game.rand.nextInt(79)+11;
-//            int itemY = structure.y+game.rand.nextInt(79)+11;
-//            itemX-=5;
-//            itemY-=5;
-//            game.addItem(new DroppedItem(game, itemX, itemY, Item.ironIngot));
-//            wreck.ingots--;
-//        }
+        game.replaceStructure(structure, new Plot(game, (int)structure.getPosition().x, (int)structure.getPosition().y));
+        while(wreck.ingots>0){
+            float itemX = structure.getPosition().x-structure.getSize().x/2+game.rand.nextInt(79)+11;
+            float itemY = structure.getPosition().y-structure.getSize().y/2+game.rand.nextInt(79)+11;
+            game.addItem(new DroppedItem(game, itemX, itemY, Item.ironIngot));
+            wreck.ingots--;
+        }
     }
     @Override
     public boolean canPerform(){
