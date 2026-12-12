@@ -34,6 +34,12 @@ public class Worker extends GameObject{
     public void draw(){
         if(dead)return;
         Renderer.fillRectXZ(x, 0, x+width, height, y+height, ResourceManager.getTexture("/textures/worker.png"), 0, 1, 1, 0);
+        if(grabbedItem!=null&&!grabbedItem.dead){
+            var itemSize = grabbedItem.getSize();
+            float left = x+(width-itemSize.x)/2;
+            Renderer.fillRectXZ(left, height, left+itemSize.x, height+itemSize.y,
+                y+height, grabbedItem.item.getWorldTexture(), 0, 1, 1, 0);
+        }
     }
     public void tick(){
         if(dead){
@@ -158,6 +164,7 @@ public class Worker extends GameObject{
                 game.removeObject(targetItem);
                 grabbedItem = targetItem;
                 grabbedItem.setStatic(false);
+                grabbedItem.resetRotation();
                 targetItem = null;
                 target = null;
             }

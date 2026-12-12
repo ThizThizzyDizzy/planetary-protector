@@ -49,7 +49,6 @@ public abstract class Structure extends ThreeQuarterWorldObject implements Compo
     private static final int barHeight = 5;
     private float barOffset = 0;
     //structure stuff
-    public float mouseover = 0;
     public ShieldGenerator shield = null;//the shield generator that is currently projecting a shield on this building
     public final StructureType type;
     public final Game game;
@@ -92,6 +91,20 @@ public abstract class Structure extends ThreeQuarterWorldObject implements Compo
     public void drawOverlay(){
 //        Renderer.fillRect(x, y-getStructureHeight(), x+width, y+height, 0);
     }
+    public void drawHighlight(){
+        var position = getPosition();
+        var size = getSize();
+        float left = position.x-size.x/2;
+        float right = position.x+size.x/2;
+        float front = position.y+size.y/2;
+        float roof = position.z+size.z;
+        if(size.y>0){
+            Renderer.fillXYRect(left, position.y-size.y/2, right, front, roof, 0);
+        }
+        if(size.z>0){
+            Renderer.fillXZRect(left, position.z, right, roof, front, 0);
+        }
+    }
     @Deprecated
     public void fakeRender(){
         if(!type.isBackgroundStructure()){
@@ -120,8 +133,6 @@ public abstract class Structure extends ThreeQuarterWorldObject implements Compo
     public void fakeDraw(){
         render();
         Renderer.setColor(1, 0, 0, (game.damageReportTimer/game.damageReportTime)*damages.size()/10f);
-        drawOverlay();
-        Renderer.setColor(0, 1, 1, mouseover);
         drawOverlay();
         Renderer.setColor(1, 1, 1, 1);
         if(shield!=null){

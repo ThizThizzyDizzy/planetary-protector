@@ -82,6 +82,7 @@ public class Game extends ThreeQuarterWorldLayer{
     public ArrayList<Worker> workers = new ArrayList<>();
     public final List<Structure> structures;
     public Structure selectedStructure;
+    private Structure hoveredStructure;
     public int actionUpdateRequired = 0;
     @Deprecated
     HashMap<Structure, Structure> structuresToReplace = new HashMap<>();
@@ -242,12 +243,18 @@ public class Game extends ThreeQuarterWorldLayer{
     protected void drawObjects(){
         // render() holds the same lock as addObject() and removeObject().
         if(worldTextureShader==null)worldTextureShader = Shader.loadInternal("vert.shader", "world-texture.frag");
-        var objects = new ArrayList<>(getObjects());
-        for(WorldObject object : objects){
+        var objects = new ArrayList<WorldObject>();
+        var transparentSkyscrapers = new ArrayList<Skyscraper>();
+        for(WorldObject object : getObjects()){
+            if(hideSkyscrapers&&object instanceof Skyscraper sky){
+                if(!sky.isDead())transparentSkyscrapers.add(sky);
+                continue;
+            }
             if(object instanceof Structure||object instanceof DroppedItem){
                 Material material = object.getMaterial();
                 if(material.shader==null)object.setMaterial(new Material(worldTextureShader, material.texture));
             }
+            objects.add(object);
         }
         var batches = batcher.batch(objects);
         boolean hasParticles = false;
@@ -277,11 +284,24 @@ public class Game extends ThreeQuarterWorldLayer{
             GL11.glPolygonOffset(0, 0);
         }
         Renderer.setShader(worldTextureShader);
+        Renderer.restoreProjection();
+        Renderer.restoreView();
         for(Worker worker : workers)worker.draw();
         Renderer.resetShader();
         for(var batch : batches){
             if(batch.objects.getFirst() instanceof Asteroid)batch.render();
         }
+        if(!transparentSkyscrapers.isEmpty()){
+            // In this projection, city rows with a greater Y are closer to the camera.
+            transparentSkyscrapers.sort(Comparator.comparingDouble(sky -> sky.getPosition().y));
+            GL11.glDepthMask(false);
+            try{
+                for(Skyscraper sky : transparentSkyscrapers)sky.render();
+            }finally{
+                GL11.glDepthMask(true);
+            }
+        }
+        drawStructureHighlights();
         var screen = DizzyEngine.screenSize;
         if(hasParticles&&screen.x>0&&screen.y>0){
             // Smoke samples the depth of buildings and visible meteor pixels.
@@ -298,6 +318,29 @@ public class Game extends ThreeQuarterWorldLayer{
         // default program for the next layer's draws.
         Renderer.setColor(0, 0, 0, 1);
         Renderer.setColor(1, 1, 1, 1);
+    }
+    private void drawStructureHighlights(){
+        if(hoveredStructure==null&&selectedStructure==null)return;
+        Renderer.restoreProjection();
+        Renderer.restoreView();
+        GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);
+        GL11.glPolygonOffset(0, -4);
+        GL11.glDepthMask(false);
+        try{
+            if(hoveredStructure!=null&&hoveredStructure!=selectedStructure&&!hoveredStructure.isDead()){
+                Renderer.setColor(0, 1, 1, .1f);
+                hoveredStructure.drawHighlight();
+            }
+            if(selectedStructure!=null&&!selectedStructure.isDead()){
+                Renderer.setColor(0, 1, 1, hoveredStructure==selectedStructure?.3f:.2f);
+                selectedStructure.drawHighlight();
+            }
+        }finally{
+            GL11.glDepthMask(true);
+            GL11.glDisable(GL11.GL_POLYGON_OFFSET_FILL);
+            GL11.glPolygonOffset(0, 0);
+            Renderer.setColor(1, 1, 1, 1);
+        }
     }
     @Override
     public synchronized <T extends WorldObject> void addObject(T object){
@@ -382,7 +425,7 @@ public class Game extends ThreeQuarterWorldLayer{
         drawDayNightCycle();
         PerformanceTracker.pop();
     }
-    public void click(int x, int y, int button){
+    public synchronized void click(double x, double y, int button){
         if(button==0){
             Structure structure = getMouseoverStructure(x, y);
             if(structure!=null){
@@ -1789,14 +1832,29 @@ public class Game extends ThreeQuarterWorldLayer{
             }
         }
     }
-    @Deprecated
+    public synchronized void setHoveredStructure(Structure structure){
+        hoveredStructure = structure;
+    }
     public synchronized Structure getMouseoverStructure(double x, double y){
         Structure hit = null;
+        Structure hiddenFootprint = null;
+        double nearestZ = Double.NEGATIVE_INFINITY;
         for(Structure structure : structures){
-            if(structure.getAxisAlignedBoundingBox().contains(new Vector3f((int)x, (int)y, 0)))
+            var bounds = structure.getAxisAlignedBoundingBox();
+            if(x<bounds.min.x||x>bounds.max.x)continue;
+            if(hideSkyscrapers&&structure instanceof Skyscraper){
+                if(y>=bounds.min.y&&y<=bounds.max.y)hiddenFootprint = structure;
+                continue;
+            }
+            // Invert projectedY = worldY - shear * Z along the cursor ray.
+            double minZ = Math.max(0, Math.max(bounds.min.z, (bounds.min.y-y)/getShearFactor()));
+            double maxZ = Math.min(bounds.max.z, (bounds.max.y-y)/getShearFactor());
+            if(maxZ>=minZ&&maxZ>=nearestZ){
                 hit = structure;
+                nearestZ = maxZ;
+            }
         }
-        return hit;
+        return hit==null?hiddenFootprint:hit;
     }
     public boolean canLose(){
         return isPlayable();

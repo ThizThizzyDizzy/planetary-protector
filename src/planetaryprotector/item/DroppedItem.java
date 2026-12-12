@@ -27,6 +27,10 @@ public class DroppedItem extends SizedWorldObject implements Instanceable{
         this.item = item;
         rot = (float)(game.rand.nextDouble()*360);
     }
+    public void resetRotation(){
+        rot = 0;
+        markDirty();
+    }
     @Override
     public Matrix4f getModelMatrix(){
         return super.getModelMatrix().rotate((float)Math.toRadians(rot), 0, 0, 1);

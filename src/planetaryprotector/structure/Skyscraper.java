@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import org.joml.Vector3f;
-import org.lwjgl.opengl.GL11;
 import planetaryprotector.Options;
 import planetaryprotector.enemy.Enemy;
 import planetaryprotector.enemy.EnemyAlien;
@@ -289,20 +288,6 @@ public class Skyscraper extends Structure implements StructureDemolishable{
     @Override
     public boolean canInstance(ThreeQuarterWorldObject other){
         return other instanceof Skyscraper s&&s.getSize().equals(getSize())&&s.isStatic()==isStatic()&&!usesComposite()&&!s.usesComposite();
-    }
-    @Override
-    public void preRender(){
-        if(game.hideSkyscrapers){
-            GL11.glDepthMask(false);
-            Renderer.setColor(1, 1, 1, .2f);
-        }
-    }
-    @Override
-    public void postRender(){
-        if(game.hideSkyscrapers){
-            GL11.glDepthMask(true);
-            Renderer.setColor(1, 1, 1, 1);
-        }
     }
     @Override
     protected float getRenderAlpha(){

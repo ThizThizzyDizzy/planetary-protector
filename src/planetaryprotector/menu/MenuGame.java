@@ -220,19 +220,11 @@ public class MenuGame extends Menu{
             Renderer.popModel();
 //</editor-fold>
 
-            synchronized(game){
-                for(Structure structure : game.structures){
-                    structure.mouseover = 0;
-                }
-            }
-            game.renderBackground();
-            Structure structure = game.getMouseoverStructure(getMouseX(), getMouseY());
-            if(structure!=null){
-                structure.mouseover = .1f;
-            }
-            if(game.selectedStructure!=null){
-                game.selectedStructure.mouseover += .2;
-            }
+            var cursor = DizzyEngine.getLayer(FlatUI.class).cursorPosition[0];
+            game.setHoveredStructure(cursor!=null&&overlay==null&&phaseMarker==null
+                ?game.getMouseoverStructure((cursor.x-getWidth()/2)/game.zoom-game.panX,
+                    (cursor.y-getHeight()/2)/game.zoom-game.panY)
+                :null);
 //        game.fakeRender(deltaTime);
             if(game instanceof Epilogue)return;
             Renderer.setColor(1, 1, 1, 1);
@@ -607,7 +599,8 @@ public class MenuGame extends Menu{
             }
         }
         if(action!=GLFW_PRESS)return;
-        game.click(getMouseX(pos.x), getMouseY(pos.y), button);
+        game.click((pos.x-getWidth()/2)/game.zoom-game.panX,
+            (pos.y-getHeight()/2)/game.zoom-game.panY, button);
         if(button==0&&game.isPlayable()){
             int amount = 1;
             if(DizzyEngine.isKeyDown(GLFW.GLFW_KEY_LEFT_SHIFT))amount *= 100;
